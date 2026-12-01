@@ -1,0 +1,114 @@
+# Development bundle spec — builds NF images from source.
+#
+# This is a copy of bundle.yaml with images.sources added to build
+# SD-Core NF images from their upstream main branches instead of
+# pulling tagged releases from ghcr.io. Used by the build-dev workflow
+# for "latest from source" builds.
+#
+# Keep everything else in sync with bundle.yaml. The build_ref field
+# sets the default branch for all source builds; individual entries
+# can override with their own ref.
+
+schema_version: 2
+bundle_version: "0.0.0-dev"
+
+ubuntu:
+  suites: [noble, noble-updates, noble-security]
+  architectures: [amd64]
+
+debs:
+  - name: ansible
+  - name: git
+  - name: make
+  - name: curl
+  - name: jq
+  - name: ssh
+  - name: sshpass
+  - name: iptables
+  - name: iptables-persistent
+  - name: python3-kubernetes
+  - name: python3-pip
+  - name: linux-firmware-intel-misc
+
+rke2:
+  version: "v1.36.4+rke2r1"
+  variants: [canal, multus]
+  image_mode: core+variant
+
+helm:
+  version: "v3.20.0"
+
+aether_ops:
+  version: "v1.0.4"
+  source: ./artifacts/aether-ops_1.0.4_linux_amd64.tar.gz
+
+onramp:
+  repo: https://github.com/opennetworkinglab/aether-onramp.git
+  ref: 3277f89486822593b27df1dbe78570df1accc7a7
+  recurse_submodules: false
+  debs_exclude:
+    - linux-realtime
+
+helm_charts:
+  - name: sdcore-helm-charts
+    repo: https://github.com/omec-project/sdcore-helm-charts.git
+    ref: v6.1.2
+  - name: mongodb-kubernetes
+    repo: https://github.com/mongodb/mongodb-kubernetes.git
+    ref: "1.15.0"
+  - name: strimzi-kafka-operator
+    repo: https://github.com/strimzi/strimzi-kafka-operator.git
+    ref: "1.3.0"
+
+images:
+  auto_extract: true
+  build_ref: main
+  sources:
+    5gc-amf:
+      repo: https://github.com/omec-project/amf.git
+    5gc-smf:
+      repo: https://github.com/omec-project/smf.git
+    5gc-nrf:
+      repo: https://github.com/omec-project/nrf.git
+    5gc-ausf:
+      repo: https://github.com/omec-project/ausf.git
+    5gc-nssf:
+      repo: https://github.com/omec-project/nssf.git
+    5gc-pcf:
+      repo: https://github.com/omec-project/pcf.git
+    5gc-udm:
+      repo: https://github.com/omec-project/udm.git
+    5gc-udr:
+      repo: https://github.com/omec-project/udr.git
+    5gc-webui:
+      repo: https://github.com/omec-project/webconsole.git
+    metricfunc:
+      repo: https://github.com/omec-project/metricfunc.git
+    sctplb:
+      repo: https://github.com/omec-project/sctplb.git
+    upfadapter:
+      repo: https://github.com/omec-project/upfadapter.git
+    upf-bess:
+      repo: https://github.com/omec-project/upf.git
+    upf-pfcp:
+      repo: https://github.com/omec-project/upf.git
+      context: pfcpiface
+  extra:
+    - quay.io/mongodb/mongodb-kubernetes:1.15.0
+    - quay.io/mongodb/mongodb-agent:109.0.1.9310-1
+    - quay.io/mongodb/mongodb-kubernetes-operator-version-upgrade-post-start-hook:1.0.10
+    - quay.io/mongodb/mongodb-kubernetes-readinessprobe:1.0.24
+    - quay.io/mongodb/mongodb-community-server:8.0.13-ubi8
+    - quay.io/strimzi/operator:1.3.0
+    - quay.io/strimzi/kafka:1.3.0-kafka-4.3.1
+    - docker.io/rancher/local-path-provisioner:v0.0.24
+    - docker.io/library/busybox:1.37
+    - docker.io/aetherproject/ocudu:rel-1.0.0
+    - docker.io/aetherproject/srsran-ue:rel-1.0.0
+    - ghcr.io/omec-project/pod-init:rel-1.2.3
+  exclude:
+    - quay.io/stackanetes/kubernetes-entrypoint:v0.3.1
+    - dduportal/bats:0.4.0
+    - osixia/openldap:1.2.5
+
+templates_dir: ./templates

@@ -1,0 +1,110 @@
+# Build-from-source pipeline.
+#
+# Builds a "dev" bundle with NF images compiled from upstream main
+# branches instead of pulled from ghcr.io. Uses specs/bundle-dev.yaml
+# which has the images.sources section configured.
+#
+# The resulting bundle is published to the dist site under a "dev"
+# version slug so it doesn't interfere with production releases.
+# Optionally triggers an ISO build with the dev bundle.
+#
+# Manual dispatch only — this is an expensive operation (clones + builds
+# 14 NF images) and should not run on every push.
+
+name: Build Dev (from source)
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_ref:
+        description: 'Git ref for NF source builds (overrides bundle-dev.yaml build_ref)'
+        required: false
+        default: 'main'
+      trigger_iso:
+        description: 'Trigger ISO build after bundle publishes'
+        type: boolean
+        default: false
+      version_suffix:
+        description: 'Version suffix (default: dev)'
+        required: false
+        default: 'dev'
+
+jobs:
+  build-dev:
+    name: Build dev bundle from source
+    runs-on: [self-hosted, bundle-dist]
+    permissions:
+      contents: write
+    env:
+      WWW_ROOT: /var/www/tools.jointpathfinding.com/aether-ops-bootstrap
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.26'
+          cache: true
+
+      - name: Resolve dev version
+        id: version
+        run: |
+          set -euo pipefail
+          SUFFIX="${{ inputs.version_suffix || 'dev' }}"
+          V="$(date -u +%Y.%m.%d).$SUFFIX"
+          echo "BUNDLE_VERSION=$V" >> "$GITHUB_ENV"
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "Dev bundle version: $V"
+
+      - name: Prepare dev spec
+        run: |
+          set -euo pipefail
+          # Pin the dev version and optionally override build_ref
+          sed -i -E 's/^bundle_version: ".*"$/bundle_version: "'"$BUNDLE_VERSION"'"/' specs/bundle-dev.yaml
+          BUILD_REF="${{ inputs.build_ref }}"
+          if [ -n "$BUILD_REF" ] && [ "$BUILD_REF" != "main" ]; then
+            sed -i -E 's/^  build_ref: .*$/  build_ref: '"$BUILD_REF"'/' specs/bundle-dev.yaml
+          fi
+          echo "--- Dev spec (images section) ---"
+          grep -A5 'build_ref\|sources:' specs/bundle-dev.yaml | head -20
+
+      - name: Build tools
+        run: make build build-bundle
+
+      - name: Build dev bundle
+        run: |
+          set -euo pipefail
+          echo "Building dev bundle with NF images from source..."
+          echo "This will clone and docker-build each NF — expect 30-60 minutes."
+          ./dist/build-bundle --spec specs/bundle-dev.yaml --output dist/bundle.tar.zst
+
+      - name: Publish dev bundle to dist site
+        run: |
+          set -euo pipefail
+          sudo install -d -m 755 -o www-data -g www-data \
+            "$WWW_ROOT/bootstrap/$BUNDLE_VERSION" \
+            "$WWW_ROOT/bundles/$BUNDLE_VERSION"
+          # Publish launcher
+          cp dist/aether-ops-bootstrap "$WWW_ROOT/bootstrap/$BUNDLE_VERSION/"
+          sha256sum dist/aether-ops-bootstrap | awk '{print $1}' > "$WWW_ROOT/bootstrap/$BUNDLE_VERSION/aether-ops-bootstrap.sha256"
+          # Publish bundle
+          cp dist/bundle.tar.zst "$WWW_ROOT/bundles/$BUNDLE_VERSION/"
+          sha256sum dist/bundle.tar.zst | awk '{print $1}' > "$WWW_ROOT/bundles/$BUNDLE_VERSION/bundle.tar.zst.sha256"
+          sudo chown -R www-data:www-data \
+            "$WWW_ROOT/bootstrap/$BUNDLE_VERSION" \
+            "$WWW_ROOT/bundles/$BUNDLE_VERSION"
+          echo "Published dev bundle $BUNDLE_VERSION to dist site."
+
+      - name: Trigger ISO build
+        if: inputs.trigger_iso
+        env:
+          GH_TOKEN: ${{ secrets.CROSS_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh api repos/aether-gui/aether-ops-iso/dispatches \
+            -f event_type=bootstrap-published \
+            -f 'client_payload[version]'="$BUNDLE_VERSION" \
+            -f 'client_payload[channel]=dev'
+          echo "Triggered ISO build for $BUNDLE_VERSION"

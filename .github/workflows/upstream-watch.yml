@@ -1,0 +1,176 @@
+# Upstream tag watcher.
+#
+# Checks sdcore-helm-charts and aether-onramp for new tagged releases,
+# compares against the pinned refs in specs/bundle.yaml, and opens a PR
+# to bump them when a newer version is available.
+#
+# Runs daily at 06:00 UTC (before US business hours) and on manual
+# dispatch. Only opens one PR per upstream — if an existing bump PR is
+# open, it updates the branch instead of creating a duplicate.
+
+name: Upstream Watch
+
+on:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  check-upstream:
+    name: Check upstream tags
+    runs-on: [self-hosted, bundle-dist]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check sdcore-helm-charts
+        id: sdcore
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          CURRENT=$(grep -A2 'name: sdcore-helm-charts' specs/bundle.yaml | grep 'ref:' | awk '{print $2}')
+          LATEST=$(gh api repos/omec-project/sdcore-helm-charts/releases/latest --jq '.tag_name' 2>/dev/null || echo "")
+          echo "current=$CURRENT" >> "$GITHUB_OUTPUT"
+          echo "latest=$LATEST" >> "$GITHUB_OUTPUT"
+          if [ -n "$LATEST" ] && [ "$LATEST" != "$CURRENT" ]; then
+            echo "bump=true" >> "$GITHUB_OUTPUT"
+            echo "sdcore-helm-charts: $CURRENT → $LATEST"
+          else
+            echo "bump=false" >> "$GITHUB_OUTPUT"
+            echo "sdcore-helm-charts: $CURRENT (up to date)"
+          fi
+
+      - name: Check aether-onramp
+        id: onramp
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          CURRENT=$(grep -A5 '^onramp:' specs/bundle.yaml | grep 'ref:' | head -1 | awk '{print $2}')
+          # Onramp uses commit SHAs, not tags — check latest commit on master
+          LATEST=$(gh api repos/opennetworkinglab/aether-onramp/commits/master --jq '.sha' 2>/dev/null || echo "")
+          echo "current=$CURRENT" >> "$GITHUB_OUTPUT"
+          echo "latest=$LATEST" >> "$GITHUB_OUTPUT"
+          if [ -n "$LATEST" ] && [ "$LATEST" != "$CURRENT" ]; then
+            echo "bump=true" >> "$GITHUB_OUTPUT"
+            echo "aether-onramp: ${CURRENT:0:12} → ${LATEST:0:12}"
+          else
+            echo "bump=false" >> "$GITHUB_OUTPUT"
+            echo "aether-onramp: ${CURRENT:0:12} (up to date)"
+          fi
+
+      - name: Open PR for sdcore-helm-charts bump
+        if: steps.sdcore.outputs.bump == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CURRENT: ${{ steps.sdcore.outputs.current }}
+          LATEST: ${{ steps.sdcore.outputs.latest }}
+        run: |
+          set -euo pipefail
+          BRANCH="auto/bump-sdcore-$LATEST"
+
+          # Update or create the branch
+          git config user.name  "aether-ops-release-bot"
+          git config user.email "aether-ops-release-bot@users.noreply.github.com"
+
+          # Check if branch already exists remotely
+          if git ls-remote --exit-code origin "refs/heads/$BRANCH" >/dev/null 2>&1; then
+            echo "Branch $BRANCH already exists — updating"
+            git fetch origin "$BRANCH"
+            git checkout "$BRANCH"
+            git reset --hard origin/main
+          else
+            git checkout -b "$BRANCH"
+          fi
+
+          sed -i "s|ref: $CURRENT|ref: $LATEST|" specs/bundle.yaml
+          git add specs/bundle.yaml
+          git commit -m "Bump sdcore-helm-charts to $LATEST"
+          git push -u origin "$BRANCH" --force-with-lease
+
+          # Create PR if one doesn't exist
+          EXISTING=$(gh pr list --head "$BRANCH" --json number --jq '.[0].number' 2>/dev/null || echo "")
+          if [ -z "$EXISTING" ]; then
+            gh pr create \
+              --base main \
+              --head "$BRANCH" \
+              --title "Bump sdcore-helm-charts to $LATEST" \
+              --body "$(cat <<EOF
+          ## Summary
+
+          Automated upstream bump: sdcore-helm-charts \`$CURRENT\` → \`$LATEST\`.
+
+          Merging this PR does **not** publish a new bundle — run the Distribute
+          workflow after merge to cut artifacts.
+
+          ## Checklist
+
+          - [ ] Review upstream changelog for breaking changes
+          - [ ] Verify image list changes (new/removed NFs)
+          - [ ] Run Distribute workflow after merge
+          EOF
+              )"
+          else
+            echo "PR #$EXISTING already exists for $BRANCH"
+          fi
+
+      - name: Open PR for onramp bump
+        if: steps.onramp.outputs.bump == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CURRENT: ${{ steps.onramp.outputs.current }}
+          LATEST: ${{ steps.onramp.outputs.latest }}
+        run: |
+          set -euo pipefail
+          SHORT="${LATEST:0:12}"
+          BRANCH="auto/bump-onramp-$SHORT"
+
+          git config user.name  "aether-ops-release-bot"
+          git config user.email "aether-ops-release-bot@users.noreply.github.com"
+
+          if git ls-remote --exit-code origin "refs/heads/$BRANCH" >/dev/null 2>&1; then
+            echo "Branch $BRANCH already exists — updating"
+            git fetch origin "$BRANCH"
+            git checkout "$BRANCH"
+            git reset --hard origin/main
+          else
+            git checkout -b "$BRANCH"
+          fi
+
+          sed -i "s|ref: $CURRENT|ref: $LATEST|" specs/bundle.yaml
+          git add specs/bundle.yaml
+          git commit -m "Bump aether-onramp to $SHORT"
+          git push -u origin "$BRANCH" --force-with-lease
+
+          EXISTING=$(gh pr list --head "$BRANCH" --json number --jq '.[0].number' 2>/dev/null || echo "")
+          if [ -z "$EXISTING" ]; then
+            gh pr create \
+              --base main \
+              --head "$BRANCH" \
+              --title "Bump aether-onramp to $SHORT" \
+              --body "$(cat <<EOF
+          ## Summary
+
+          Automated upstream bump: aether-onramp \`${CURRENT:0:12}\` → \`$SHORT\`.
+
+          Full SHA: \`$LATEST\`
+
+          Merging this PR does **not** publish a new bundle — run the Distribute
+          workflow after merge to cut artifacts.
+
+          ## Checklist
+
+          - [ ] Review upstream commits for breaking playbook changes
+          - [ ] Check for new apt/pip dependencies
+          - [ ] Run Distribute workflow after merge
+          EOF
+              )"
+          else
+            echo "PR #$EXISTING already exists for $BRANCH"
+          fi

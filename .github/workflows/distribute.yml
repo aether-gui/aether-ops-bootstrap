@@ -401,3 +401,15 @@ jobs:
           - [ ] Merge through dev → main per the usual merge-train workflow.
           EOF
           )"
+
+      - name: Trigger ISO build
+        if: ${{ secrets.CROSS_REPO_TOKEN != '' }}
+        env:
+          GH_TOKEN: ${{ secrets.CROSS_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh api repos/aether-gui/aether-ops-iso/dispatches \
+            -f event_type=bootstrap-published \
+            -f 'client_payload[version]'="$BUNDLE_VERSION" \
+            -f 'client_payload[channel]=release'
+          echo "Triggered ISO build for $BUNDLE_VERSION"
