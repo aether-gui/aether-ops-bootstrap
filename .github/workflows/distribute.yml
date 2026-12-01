@@ -57,6 +57,7 @@ jobs:
       contents: write
       pull-requests: write
     env:
+      DIST_HOST: publish@172.24.0.220
       WWW_ROOT: /var/www/tools.jointpathfinding.com/aether-ops-bootstrap
     steps:
       - name: Checkout (full history for git rev-parse + tag context)
@@ -110,9 +111,10 @@ jobs:
         id: prior
         run: |
           set -euo pipefail
-          META="$WWW_ROOT/metadata.json"
-          if [ ! -f "$META" ]; then
-            echo "ERROR: live metadata.json not found at $META" >&2
+          META="/tmp/live-metadata.json"
+          ssh "$DIST_HOST" "cat $WWW_ROOT/metadata.json" > "$META"
+          if [ ! -s "$META" ]; then
+            echo "ERROR: live metadata.json not found on dist site" >&2
             exit 1
           fi
           PB=$(jq -r '.releases[] | select(.current==true) | .bootstrap.sha256' "$META")
@@ -288,39 +290,27 @@ jobs:
             echo "__PRUNED__"
           } >> "$GITHUB_OUTPUT"
 
-      - name: Publish to $WWW_ROOT
+      - name: Publish to dist site
         run: |
           set -euo pipefail
-          # The runner runs as `aether-runner`, not root. A narrow
-          # sudoers drop-in (see docs/release/setup-www-runner.md)
-          # allows exactly these two argv shapes:
-          #   sudo install -d -m 755 -o www-data -g www-data <path>...
-          #   sudo rsync -a --chown=www-data:www-data <src> <dst>
-          # Anything else needs ad-hoc operator action.
-          sudo install -d -m 755 -o www-data -g www-data \
-            "$WWW_ROOT/bootstrap/$BUNDLE_VERSION" \
-            "$WWW_ROOT/bundles/$BUNDLE_VERSION" \
-            "$WWW_ROOT/tools/$BUNDLE_VERSION"
-          # Top-level files (index.html, metadata.json, releases/) +
-          # per-version artifact dirs. `rsync -a` preserves modes and
-          # `--chown` flips ownership to www-data:www-data so nginx
-          # can read.
-          sudo rsync -a --chown=www-data:www-data dist/release-site/ "$WWW_ROOT/"
+          ssh "$DIST_HOST" "mkdir -p \
+            $WWW_ROOT/bootstrap/$BUNDLE_VERSION \
+            $WWW_ROOT/bundles/$BUNDLE_VERSION \
+            $WWW_ROOT/tools/$BUNDLE_VERSION"
+          rsync -a dist/release-site/ "$DIST_HOST:$WWW_ROOT/"
 
       - name: Verify published artifacts
         run: |
           set -euo pipefail
-          cd "$WWW_ROOT/bootstrap/$BUNDLE_VERSION"   && sha256sum -c aether-ops-bootstrap.sha256
-          cd "$WWW_ROOT/bundles/$BUNDLE_VERSION"     && sha256sum -c bundle.tar.zst.sha256
-          cd "$WWW_ROOT/tools/$BUNDLE_VERSION"       && sha256sum -c patch-bundle.sha256
-          # Supply-chain sidecars (SBOM / Grype / VEX). Each entry the
-          # renderer staged has a matching .sha256 sidecar written next
-          # to it, so the same sha256sum -c pattern verifies integrity
-          # without us having to enumerate filenames here.
-          for d in "$WWW_ROOT/bootstrap/$BUNDLE_VERSION" "$WWW_ROOT/bundles/$BUNDLE_VERSION"; do
+          ssh "$DIST_HOST" bash -s "$WWW_ROOT" "$BUNDLE_VERSION" << 'VERIFY'
+          set -euo pipefail
+          WWW_ROOT="$1"; VER="$2"
+          cd "$WWW_ROOT/bootstrap/$VER" && sha256sum -c aether-ops-bootstrap.sha256
+          cd "$WWW_ROOT/bundles/$VER"   && sha256sum -c bundle.tar.zst.sha256
+          cd "$WWW_ROOT/tools/$VER"     && sha256sum -c patch-bundle.sha256
+          for d in "$WWW_ROOT/bootstrap/$VER" "$WWW_ROOT/bundles/$VER"; do
             cd "$d"
             for sc in *.sha256; do
-              # Skip the primary artifact sidecars already checked above.
               case "$sc" in
                 aether-ops-bootstrap.sha256|bundle.tar.zst.sha256) continue ;;
               esac
@@ -328,20 +318,18 @@ jobs:
             done
           done
           CURRENT=$(jq -r '.releases[] | select(.current==true) | .bundle.version' "$WWW_ROOT/metadata.json")
-          if [ "$CURRENT" != "$BUNDLE_VERSION" ]; then
-            echo "ERROR: live metadata.json reports current=$CURRENT, expected $BUNDLE_VERSION" >&2
+          if [ "$CURRENT" != "$VER" ]; then
+            echo "ERROR: live metadata.json reports current=$CURRENT, expected $VER" >&2
             exit 1
           fi
+          VERIFY
 
       - name: Prune retired release artifact directories
-        # The retention policy keeps current + 2 prior releases (set
-        # by --prune-keep=2 above). Anything no longer referenced in
-        # metadata.json is a candidate for deletion. We never delete
-        # by version list received from the step output alone — we
-        # cross-check against metadata.json so a typo or partial run
-        # can't unintentionally remove a still-referenced directory.
         run: |
           set -euo pipefail
+          ssh "$DIST_HOST" bash -s "$WWW_ROOT" << 'PRUNE'
+          set -euo pipefail
+          WWW_ROOT="$1"
           KEPT=$(jq -r '.releases[] | (.bootstrap.version, .bundle.version, .patch_tool.version)' "$WWW_ROOT/metadata.json" | sort -u)
           deleted=0
           for kind in bootstrap bundles tools; do
@@ -354,11 +342,12 @@ jobs:
                 continue
               fi
               echo "Removing $dir"
-              sudo rm -rf -- "$dir"
+              rm -rf -- "$dir"
               deleted=$((deleted + 1))
             done
           done
           echo "Pruned $deleted retired version directories."
+          PRUNE
 
       - name: Commit + push release branch
         id: branch

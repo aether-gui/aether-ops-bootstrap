@@ -36,6 +36,7 @@ jobs:
     permissions:
       contents: write
     env:
+      DIST_HOST: publish@172.24.0.220
       WWW_ROOT: /var/www/tools.jointpathfinding.com/aether-ops-bootstrap
     steps:
       - uses: actions/checkout@v4
@@ -83,18 +84,16 @@ jobs:
       - name: Publish dev bundle to dist site
         run: |
           set -euo pipefail
-          sudo install -d -m 755 -o www-data -g www-data \
-            "$WWW_ROOT/bootstrap/$BUNDLE_VERSION" \
-            "$WWW_ROOT/bundles/$BUNDLE_VERSION"
-          # Publish launcher
-          cp dist/aether-ops-bootstrap "$WWW_ROOT/bootstrap/$BUNDLE_VERSION/"
-          sha256sum dist/aether-ops-bootstrap | awk '{print $1}' > "$WWW_ROOT/bootstrap/$BUNDLE_VERSION/aether-ops-bootstrap.sha256"
-          # Publish bundle
-          cp dist/bundle.tar.zst "$WWW_ROOT/bundles/$BUNDLE_VERSION/"
-          sha256sum dist/bundle.tar.zst | awk '{print $1}' > "$WWW_ROOT/bundles/$BUNDLE_VERSION/bundle.tar.zst.sha256"
-          sudo chown -R www-data:www-data \
-            "$WWW_ROOT/bootstrap/$BUNDLE_VERSION" \
-            "$WWW_ROOT/bundles/$BUNDLE_VERSION"
+          # Generate checksums locally
+          sha256sum dist/aether-ops-bootstrap | awk '{print $1}' > dist/aether-ops-bootstrap.sha256
+          sha256sum dist/bundle.tar.zst | awk '{print $1}' > dist/bundle.tar.zst.sha256
+
+          # Create dirs and upload via SSH to www container
+          ssh "$DIST_HOST" "mkdir -p $WWW_ROOT/bootstrap/$BUNDLE_VERSION $WWW_ROOT/bundles/$BUNDLE_VERSION"
+          rsync -a dist/aether-ops-bootstrap dist/aether-ops-bootstrap.sha256 \
+            "$DIST_HOST:$WWW_ROOT/bootstrap/$BUNDLE_VERSION/"
+          rsync -a dist/bundle.tar.zst dist/bundle.tar.zst.sha256 \
+            "$DIST_HOST:$WWW_ROOT/bundles/$BUNDLE_VERSION/"
           echo "Published dev bundle $BUNDLE_VERSION to dist site."
 
       - name: Trigger ISO build
