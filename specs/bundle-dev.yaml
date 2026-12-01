@@ -92,7 +92,7 @@ images:
       repo: https://github.com/omec-project/upf.git
     upf-pfcp:
       repo: https://github.com/omec-project/upf.git
-      context: pfcpiface
+      target: pfcp
   extra:
     - quay.io/mongodb/mongodb-kubernetes:1.15.0
     - quay.io/mongodb/mongodb-agent:109.0.1.9310-1
