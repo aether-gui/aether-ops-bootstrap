@@ -295,8 +295,18 @@ func buildOne(specPath, outputPath, lockPath string) error {
 			return err
 		}
 		if len(refs) > 0 {
-			log.Printf("pulling %d container images...", len(refs))
-			imagesEntry, err = builder.BuildImages(ctx, refs, stageDir)
+			var sources map[string]bundle.ImageSourceSpec
+			var buildRef string
+			if spec.Images != nil {
+				sources = spec.Images.Sources
+				buildRef = spec.Images.BuildRef
+			}
+			if len(sources) > 0 {
+				log.Printf("building/pulling %d container images (%d from source)...", len(refs), len(sources))
+			} else {
+				log.Printf("pulling %d container images...", len(refs))
+			}
+			imagesEntry, err = builder.BuildImages(ctx, refs, stageDir, sources, buildRef)
 			if err != nil {
 				return err
 			}

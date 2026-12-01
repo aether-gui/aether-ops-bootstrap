@@ -3,8 +3,10 @@ package bundle
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
+	"sort"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -148,6 +150,17 @@ type ImagesSpec struct {
 	// set with Extra. When false, only List is used.
 	AutoExtract bool `yaml:"auto_extract,omitempty"`
 
+	// BuildRef is the default git ref used when building images from source.
+	// Individual entries in Sources can override this. When empty and Sources
+	// is set, defaults to "main".
+	BuildRef string `yaml:"build_ref,omitempty"`
+
+	// Sources maps image names to source repositories. When a resolved image
+	// ref's name (the segment between the last "/" and the ":" tag) matches
+	// a key here, the builder clones the repo and runs docker build instead
+	// of pulling from a registry. When empty, all images are pulled.
+	Sources map[string]ImageSourceSpec `yaml:"sources,omitempty"`
+
 	// Extra is appended to the auto-extracted set when AutoExtract is true.
 	// Used for standalone images that are not referenced by any bundled chart.
 	Extra []string `yaml:"extra,omitempty"`
@@ -161,6 +174,15 @@ type ImagesSpec struct {
 	// for example, quay.io images still using legacy Docker v1 manifests.
 	// Entries are matched as exact strings against the post-resolution set.
 	Exclude []string `yaml:"exclude,omitempty"`
+}
+
+// ImageSourceSpec declares a source repository for building a container
+// image locally instead of pulling from a registry.
+type ImageSourceSpec struct {
+	Repo    string `yaml:"repo"`              // git clone URL (required; https:// or ssh:// or git@)
+	Ref     string `yaml:"ref,omitempty"`     // branch or tag; overrides ImagesSpec.BuildRef
+	Context string `yaml:"context,omitempty"` // build context subdirectory relative to repo root (default ".")
+	Target  string `yaml:"target,omitempty"`  // --target for multi-stage Dockerfile builds
 }
 
 // AetherOpsSpec declares how to acquire the aether-ops binary.
@@ -358,6 +380,32 @@ func ValidateSpec(s *Spec) error {
 				return fmt.Errorf("images entry %d is empty", i)
 			}
 		}
+		sourceKeys := make([]string, 0, len(s.Images.Sources))
+		for k := range s.Images.Sources {
+			sourceKeys = append(sourceKeys, k)
+		}
+		sort.Strings(sourceKeys)
+		for _, name := range sourceKeys {
+			src := s.Images.Sources[name]
+			if src.Repo == "" {
+				return fmt.Errorf("images.sources[%q].repo is required", name)
+			}
+			if strings.ContainsAny(name, "/:") {
+				return fmt.Errorf("images.sources key %q must be an image name without registry or tag", name)
+			}
+			if !isAllowedGitURL(src.Repo) {
+				return fmt.Errorf("images.sources[%q].repo %q must be an https://, ssh://, or git@ URL", name, src.Repo)
+			}
+			if strings.HasPrefix(src.Ref, "-") {
+				return fmt.Errorf("images.sources[%q].ref must not start with '-'", name)
+			}
+			if strings.HasPrefix(src.Target, "-") {
+				return fmt.Errorf("images.sources[%q].target must not start with '-'", name)
+			}
+			if src.Context != "" && !filepath.IsLocal(src.Context) {
+				return fmt.Errorf("images.sources[%q].context %q must be a relative path within the repo", name, src.Context)
+			}
+		}
 	}
 
 	return nil
@@ -400,6 +448,25 @@ func ValidateFilePatches(patches []FilePatch, fieldName string) error {
 		seen[p.Target] = true
 	}
 	return nil
+}
+
+// isAllowedGitURL returns true for git clone URLs that are safe to pass to
+// exec. Rejects option-like strings, the ext:: transport, local paths, and
+// other exotic forms that could execute arbitrary commands.
+func isAllowedGitURL(u string) bool {
+	if strings.HasPrefix(u, "-") {
+		return false
+	}
+	if strings.HasPrefix(u, "ext::") {
+		return false
+	}
+	switch {
+	case strings.HasPrefix(u, "https://"),
+		strings.HasPrefix(u, "ssh://"),
+		strings.HasPrefix(u, "git@"):
+		return true
+	}
+	return false
 }
 
 func joinKeys(m map[string]bool) string {

@@ -219,11 +219,21 @@ type ImagesEntry struct {
 
 // ImageArtifact is one container image saved as an OCI tarball.
 type ImageArtifact struct {
-	Ref    string `json:"ref"`    // fully qualified image reference
-	Digest string `json:"digest"` // sha256:... descriptor digest pinned at pull time
-	Path   string `json:"path"`   // bundle-relative tarball path (e.g. "images/ghcr.io_omec-project_amf_rel-1.8.0.tar")
-	SHA256 string `json:"sha256"` // hash of the saved tarball
-	Size   int64  `json:"size"`
+	Ref    string            `json:"ref"`    // fully qualified image reference
+	Digest string            `json:"digest"` // sha256:... descriptor digest (registry digest for pulled images, tarball digest for source-built)
+	Path   string            `json:"path"`   // bundle-relative tarball path (e.g. "images/ghcr.io_omec-project_amf_rel-1.8.0.tar")
+	SHA256 string            `json:"sha256"` // hash of the saved tarball
+	Size   int64             `json:"size"`
+	Source *ImageBuildSource `json:"source,omitempty"` // non-nil when built from source rather than pulled
+}
+
+// ImageBuildSource records the provenance of an image that was built from
+// source rather than pulled from a container registry.
+type ImageBuildSource struct {
+	Repo        string `json:"repo"`         // git clone URL
+	Ref         string `json:"ref"`          // requested branch/tag/SHA
+	ResolvedSHA string `json:"resolved_sha"` // actual commit that was checked out
+	BuiltAt     string `json:"built_at"`     // RFC 3339 build timestamp
 }
 
 // TemplatesEntry describes bundled configuration templates.

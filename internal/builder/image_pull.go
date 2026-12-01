@@ -13,16 +13,18 @@ import (
 	"github.com/google/go-containerregistry/pkg/crane"
 )
 
-// BuildImages pulls each image reference in `imageRefs` into the staging
-// directory and returns manifest entries. Images are written as docker
-// save-format tarballs under `images/` at the bundle root — RKE2's airgap
-// loader automatically imports every tarball it finds in its images dir
+// BuildImages acquires each image reference in `imageRefs` and stages
+// them as docker-save tarballs under `images/` at the bundle root.
+// RKE2's airgap loader imports every tarball it finds in its images dir
 // on startup.
 //
-// The input slice is deduplicated and sorted before pulling so repeated
-// builds produce byte-identical output. The returned entries are sorted
-// by image reference.
-func BuildImages(ctx context.Context, imageRefs []string, stageDir string) (*bundle.ImagesEntry, error) {
+// When sources is non-nil, images whose name matches a source entry are
+// built from the source repo instead of pulled from a registry. The
+// remaining images are pulled normally via crane.
+//
+// The input slice is deduplicated and sorted before processing so
+// repeated builds produce byte-identical output.
+func BuildImages(ctx context.Context, imageRefs []string, stageDir string, sources map[string]bundle.ImageSourceSpec, buildRef string) (*bundle.ImagesEntry, error) {
 	if len(imageRefs) == 0 {
 		return nil, nil
 	}
@@ -34,15 +36,37 @@ func BuildImages(ctx context.Context, imageRefs []string, stageDir string) (*bun
 		return nil, fmt.Errorf("creating images staging dir: %w", err)
 	}
 
+	usedSources := make(map[string]bool, len(sources))
+
 	entry := &bundle.ImagesEntry{}
 	for i, ref := range unique {
-		log.Printf("pulling image %d/%d: %s", i+1, len(unique), ref)
-		art, err := pullAndSaveImage(ctx, ref, imagesDir)
-		if err != nil {
-			return nil, fmt.Errorf("pulling %s: %w", ref, err)
+		name := imageNameFromRef(ref)
+		var art bundle.ImageArtifact
+		if src, ok := sources[name]; ok {
+			usedSources[name] = true
+			log.Printf("building image %d/%d from source: %s", i+1, len(unique), ref)
+			var err error
+			art, err = BuildImageFromSource(ctx, ref, src, buildRef, imagesDir)
+			if err != nil {
+				return nil, fmt.Errorf("building %s from source: %w", ref, err)
+			}
+		} else {
+			log.Printf("pulling image %d/%d: %s", i+1, len(unique), ref)
+			var err error
+			art, err = pullAndSaveImage(ctx, ref, imagesDir)
+			if err != nil {
+				return nil, fmt.Errorf("pulling %s: %w", ref, err)
+			}
 		}
 		entry.Images = append(entry.Images, art)
 	}
+
+	for name := range sources {
+		if !usedSources[name] {
+			log.Printf("WARNING: images.sources[%q] did not match any image ref — check for typos", name)
+		}
+	}
+
 	return entry, nil
 }
 

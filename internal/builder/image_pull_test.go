@@ -72,7 +72,7 @@ func TestDedupeAndSort(t *testing.T) {
 }
 
 func TestBuildImages_EmptyInputReturnsNil(t *testing.T) {
-	entry, err := BuildImages(context.Background(), nil, t.TempDir())
+	entry, err := BuildImages(context.Background(), nil, t.TempDir(), nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +93,7 @@ func TestBuildImages_PullsFromTestRegistry(t *testing.T) {
 	}
 
 	stageDir := t.TempDir()
-	entry, err := BuildImages(context.Background(), refs, stageDir)
+	entry, err := BuildImages(context.Background(), refs, stageDir, nil, "")
 	if err != nil {
 		t.Fatalf("BuildImages: %v", err)
 	}
@@ -126,7 +126,7 @@ func TestBuildImages_DedupesInputBeforePulling(t *testing.T) {
 	ref := host + "/only/app:v1"
 	pushRandomImage(t, ref)
 
-	entry, err := BuildImages(context.Background(), []string{ref, ref, ref}, t.TempDir())
+	entry, err := BuildImages(context.Background(), []string{ref, ref, ref}, t.TempDir(), nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,7 +140,7 @@ func TestBuildImages_ReportsPullErrors(t *testing.T) {
 	// Note: image was not pushed, so the pull must fail.
 	refs := []string{host + "/missing/app:v1"}
 
-	_, err := BuildImages(context.Background(), refs, t.TempDir())
+	_, err := BuildImages(context.Background(), refs, t.TempDir(), nil, "")
 	if err == nil {
 		t.Fatal("expected pull error for missing image")
 	}

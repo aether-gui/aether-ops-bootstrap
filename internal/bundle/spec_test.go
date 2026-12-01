@@ -456,6 +456,225 @@ func TestValidateSpecImagesRejectsEmptyEntry(t *testing.T) {
 	}
 }
 
+func TestValidateSpecImagesSources(t *testing.T) {
+	tests := []struct {
+		name    string
+		sources map[string]ImageSourceSpec
+		wantErr string // substring; empty for ok
+	}{
+		{
+			name: "valid single source",
+			sources: map[string]ImageSourceSpec{
+				"5gc-amf": {Repo: "https://github.com/omec-project/amf.git"},
+			},
+		},
+		{
+			name: "valid source with all fields",
+			sources: map[string]ImageSourceSpec{
+				"upf": {
+					Repo:    "https://github.com/omec-project/upf.git",
+					Ref:     "v1.0.0",
+					Context: "build/docker",
+					Target:  "runtime",
+				},
+			},
+		},
+		{
+			name: "valid multiple sources",
+			sources: map[string]ImageSourceSpec{
+				"amf": {Repo: "https://github.com/omec-project/amf.git"},
+				"smf": {Repo: "https://github.com/omec-project/smf.git"},
+				"upf": {Repo: "https://github.com/omec-project/upf.git"},
+			},
+		},
+		{
+			name: "valid ssh URL",
+			sources: map[string]ImageSourceSpec{
+				"amf": {Repo: "ssh://git@github.com/omec-project/amf.git"},
+			},
+		},
+		{
+			name: "valid git@ URL",
+			sources: map[string]ImageSourceSpec{
+				"amf": {Repo: "git@github.com:omec-project/amf.git"},
+			},
+		},
+		{
+			name:    "nil sources is valid",
+			sources: nil,
+		},
+		{
+			name:    "empty sources map is valid",
+			sources: map[string]ImageSourceSpec{},
+		},
+		{
+			name: "missing repo",
+			sources: map[string]ImageSourceSpec{
+				"amf": {Ref: "main"},
+			},
+			wantErr: "repo is required",
+		},
+		{
+			name: "key contains slash",
+			sources: map[string]ImageSourceSpec{
+				"ghcr.io/omec-project/amf": {Repo: "https://github.com/omec-project/amf.git"},
+			},
+			wantErr: "without registry or tag",
+		},
+		{
+			name: "key contains colon",
+			sources: map[string]ImageSourceSpec{
+				"amf:v1": {Repo: "https://github.com/omec-project/amf.git"},
+			},
+			wantErr: "without registry or tag",
+		},
+		{
+			name: "repo is local path",
+			sources: map[string]ImageSourceSpec{
+				"amf": {Repo: "/tmp/local-repo"},
+			},
+			wantErr: "must be an https://, ssh://, or git@ URL",
+		},
+		{
+			name: "repo uses ext:: transport",
+			sources: map[string]ImageSourceSpec{
+				"amf": {Repo: "ext::ssh -o ProxyCommand=cmd %S github.com/amf"},
+			},
+			wantErr: "must be an https://, ssh://, or git@ URL",
+		},
+		{
+			name: "repo starts with dash",
+			sources: map[string]ImageSourceSpec{
+				"amf": {Repo: "--upload-pack=evil"},
+			},
+			wantErr: "must be an https://, ssh://, or git@ URL",
+		},
+		{
+			name: "ref starts with dash",
+			sources: map[string]ImageSourceSpec{
+				"amf": {Repo: "https://github.com/omec-project/amf.git", Ref: "--evil"},
+			},
+			wantErr: "ref must not start with '-'",
+		},
+		{
+			name: "target starts with dash",
+			sources: map[string]ImageSourceSpec{
+				"amf": {Repo: "https://github.com/omec-project/amf.git", Target: "--evil"},
+			},
+			wantErr: "target must not start with '-'",
+		},
+		{
+			name: "context with path traversal",
+			sources: map[string]ImageSourceSpec{
+				"amf": {
+					Repo:    "https://github.com/omec-project/amf.git",
+					Context: "../escape",
+				},
+			},
+			wantErr: "must be a relative path within the repo",
+		},
+		{
+			name: "context with embedded traversal",
+			sources: map[string]ImageSourceSpec{
+				"amf": {
+					Repo:    "https://github.com/omec-project/amf.git",
+					Context: "build/../../../etc",
+				},
+			},
+			wantErr: "must be a relative path within the repo",
+		},
+		{
+			name: "context subdirectory is valid",
+			sources: map[string]ImageSourceSpec{
+				"amf": {
+					Repo:    "https://github.com/omec-project/amf.git",
+					Context: "build/docker/amf",
+				},
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := baseValidSpec()
+			s.Images = &ImagesSpec{
+				AutoExtract: false,
+				List:        []string{"ghcr.io/example/app:v1"},
+				Sources:     tt.sources,
+			}
+			err := ValidateSpec(s)
+			if tt.wantErr == "" {
+				if err != nil {
+					t.Fatalf("unexpected error: %v", err)
+				}
+				return
+			}
+			if err == nil {
+				t.Fatalf("expected error containing %q, got nil", tt.wantErr)
+			}
+			if !strings.Contains(err.Error(), tt.wantErr) {
+				t.Errorf("error %q does not contain %q", err.Error(), tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestValidateSpecImagesSourcesWithAutoExtract(t *testing.T) {
+	s := baseValidSpec()
+	s.Images = &ImagesSpec{
+		AutoExtract: true,
+		Sources: map[string]ImageSourceSpec{
+			"amf": {Repo: "https://github.com/omec-project/amf.git"},
+		},
+	}
+	if err := ValidateSpec(s); err != nil {
+		t.Fatalf("sources with auto_extract should be valid: %v", err)
+	}
+}
+
+func TestValidateSpecImagesSourcesBuildRefValid(t *testing.T) {
+	s := baseValidSpec()
+	s.Images = &ImagesSpec{
+		AutoExtract: false,
+		List:        []string{"ghcr.io/example/app:v1"},
+		BuildRef:    "rel-3.3.2",
+		Sources: map[string]ImageSourceSpec{
+			"app": {Repo: "https://github.com/example/app.git"},
+		},
+	}
+	if err := ValidateSpec(s); err != nil {
+		t.Fatalf("sources with build_ref should be valid: %v", err)
+	}
+}
+
+func TestIsAllowedGitURL(t *testing.T) {
+	allowed := []string{
+		"https://github.com/omec-project/amf.git",
+		"ssh://git@github.com/omec-project/amf.git",
+		"git@github.com:omec-project/amf.git",
+	}
+	for _, u := range allowed {
+		if !isAllowedGitURL(u) {
+			t.Errorf("isAllowedGitURL(%q) = false, want true", u)
+		}
+	}
+
+	rejected := []string{
+		"/tmp/local-repo",
+		"file:///tmp/local-repo",
+		"ext::ssh -o ProxyCommand=cmd %S host/repo",
+		"--upload-pack=evil",
+		"-c remote.origin.url=bad",
+		"http://insecure.com/repo.git",
+		"",
+	}
+	for _, u := range rejected {
+		if isAllowedGitURL(u) {
+			t.Errorf("isAllowedGitURL(%q) = true, want false", u)
+		}
+	}
+}
+
 func TestValidateFilePatches(t *testing.T) {
 	cases := []struct {
 		name    string
