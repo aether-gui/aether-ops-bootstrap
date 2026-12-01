@@ -36,7 +36,7 @@ jobs:
     permissions:
       contents: write
     env:
-      DIST_HOST: publish@172.24.0.220
+      DIST_HOST: ${{ vars.DIST_SSH_HOST }}
       WWW_ROOT: /var/www/tools.jointpathfinding.com/aether-ops-bootstrap
     steps:
       - uses: actions/checkout@v4
