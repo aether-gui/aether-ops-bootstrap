@@ -81,8 +81,8 @@ aether_ops:
 # defaults to the bundled-deployment model — notably flipping
 # `airgapped.enabled: true` so `apt: update_cache` calls are gated off.
 onramp:
-  repo: https://github.com/opennetworkinglab/aether-onramp.git
-  ref: 3277f89486822593b27df1dbe78570df1accc7a7
+  repo: https://github.com/bengrewell/aether-onramp.git
+  ref: feature/airgap-operator-install
   recurse_submodules: false
   # Packages discovered by the scanner but pre-installed on the target
   # (e.g. the RT kernel is part of the OCUDU ISO profile). Bundling
