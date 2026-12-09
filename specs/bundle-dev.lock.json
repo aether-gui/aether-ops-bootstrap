@@ -1,0 +1,1077 @@
+{
+  "schema_version": 1,
+  "debs": {
+    "noble/all": {
+      "adduser": {
+        "version": "3.137ubuntu1",
+        "sha256": "542aff2395eb912a56833e11a78076342779689d8fede7adcf08d1d6b0d0cd8b"
+      },
+      "ansible": {
+        "version": "9.2.0+dfsg-0ubuntu5",
+        "sha256": "b9920e93ba0bc522b7781a238869e15d5f6aaf682a762d1daa2a204977bdd7d5"
+      },
+      "ansible-core": {
+        "version": "2.16.3-0ubuntu2",
+        "sha256": "484d359659715e0402598be29004f3cc817cbd702799bc3e3f090dec56602d6e"
+      },
+      "ca-certificates": {
+        "version": "20261130ubuntu0.24.04.1",
+        "sha256": "6feae1120bdccd6ed2c8895b965f83868e6d9bbe02ea95a37c1546ac86608364"
+      },
+      "dbus-session-bus-common": {
+        "version": "1.14.10-4ubuntu4.1",
+        "sha256": "aa88bf2f2107e7d948d0e01001b447fc6cae81b285a6e7daf33dcb62737de62f"
+      },
+      "dbus-system-bus-common": {
+        "version": "1.14.10-4ubuntu4.1",
+        "sha256": "4db2e3e18c6abee1a1d1e2f91289e229dd862e6e1ef00463c5533c612c4f1809"
+      },
+      "debconf": {
+        "version": "1.5.86ubuntu1",
+        "sha256": "bb390da466a7461bfc87aa3e6b7cd145dae84af3e26bf437f2c0c218ba226294"
+      },
+      "distro-info-data": {
+        "version": "2026.10.12-0ubuntu0.24.04.1",
+        "sha256": "67404a569b4c1faa333f30424fe6bcc01fcf39297014efd720b47ab7a8b03154"
+      },
+      "git-man": {
+        "version": "1:2.43.0-1ubuntu7.5",
+        "sha256": "d647180da36836a43e2dbac4a589a6e882dd3b18f96885853aa35f48bfb458bf"
+      },
+      "ieee-data": {
+        "version": "20220827.1",
+        "sha256": "9fcc11f433bf84c0eaea229aab126fa3c5cbbd8bafd423121fafc729faad1155"
+      },
+      "init-system-helpers": {
+        "version": "1.66ubuntu1",
+        "sha256": "8eb801f9ce084dab9bf4cbc3ec0ee5ac75516a4cc1f25e3f92298c632e75b700"
+      },
+      "iptables-persistent": {
+        "version": "1.0.20",
+        "sha256": "452d42136c03165e0f48b62d73ce3d5fea0ea71d9cb1c191b4dea8a6080e7f41"
+      },
+      "iso-codes": {
+        "version": "4.16.0-1",
+        "sha256": "cafca0a3a1f07b44fbba53ab7a1f1d9755e6b80cc041173afe2b52e53bed97a7"
+      },
+      "libaudit-common": {
+        "version": "1:3.1.2-2.1ubuntu0.1",
+        "sha256": "b1b6fca3f7ed86db971c073352a6741f1f60f4a94eeb2c1eb0aca8a7e4b11660"
+      },
+      "liberror-perl": {
+        "version": "0.17029-2",
+        "sha256": "1907af6bf33dd8684447c09f216c675d2b8559fadd8ddace29fbf83c6fb2a636"
+      },
+      "libglib2.0-data": {
+        "version": "2.80.0-6ubuntu3.10",
+        "sha256": "f196e280e4286f6dfc5ddaaf8c09cc6e8502e0de77619385e3fde19ea2739122"
+      },
+      "libpam-runtime": {
+        "version": "1.5.3-5ubuntu5.7",
+        "sha256": "879a23df25b1ba28801c9caf73f1ac36724bdff9834b5a0db7d0ac5ba6f8e191"
+      },
+      "libsemanage-common": {
+        "version": "3.5-1build5",
+        "sha256": "e10cd93f0b6941566de04b860b723df57ca3fe4a9255a73b2be0d1dc7df2850e"
+      },
+      "linux-firmware-intel-misc": {
+        "version": "20240318.git3b128b60-0ubuntu3.1",
+        "sha256": "07905796399e96d1116545f60c0fde6d979e55301422f9fecafb98cff1e6ab7e"
+      },
+      "lsb-base": {
+        "version": "11.6",
+        "sha256": "08a563e3c1984acdb295f12b77b4ec18d2ccf52fd03280a5bea29e506a3350ee"
+      },
+      "lsb-release": {
+        "version": "12.0-2",
+        "sha256": "0ae566092f2d6f3000ce25a7a68497a97b637abf8dc25cbdf961c8ee66e562a7"
+      },
+      "media-types": {
+        "version": "10.1.0",
+        "sha256": "31bfb7eec55ab6d34a50ba995150e1498d4cb897714085d8025e330d3b529747"
+      },
+      "netbase": {
+        "version": "6.4",
+        "sha256": "8cdbc9c3dca01e660759bf9d840f72e45ac72faf5d19ca1faecacaf6a60c1a87"
+      },
+      "netfilter-persistent": {
+        "version": "1.0.20",
+        "sha256": "39173939cc0a0dacf85b6cd0722998ffa9db36372ce0a5cd3625651d23ef5f1b"
+      },
+      "perl-modules-5.38": {
+        "version": "5.38.2-3.2ubuntu0.7",
+        "sha256": "8d2652aa897458aa2482be38d1d0fb26745e87450ab5b620b33180ab0078190c"
+      },
+      "python-apt-common": {
+        "version": "2.7.7ubuntu5.3",
+        "sha256": "ee46d9a2cfb887c4e3b017137711c84d7a336e388e55c6af1870ad93d57eb373"
+      },
+      "python3-attr": {
+        "version": "23.2.0-2",
+        "sha256": "219601ac95dbb78c22e5347704a272dfeee7e2ce38b31f521f50c74647c28bc9"
+      },
+      "python3-blinker": {
+        "version": "1.7.0-1",
+        "sha256": "bb671458cb2ef3fca3ba8819e03d318a7821870ecd508de8921afcf0190356f2"
+      },
+      "python3-cached-property": {
+        "version": "1.5.2-1",
+        "sha256": "fc27f40ad3ec9972775ce85c5a72582c2e3e2163dfd4c9bf8505b212199f6cfe"
+      },
+      "python3-cachetools": {
+        "version": "5.3.0-2",
+        "sha256": "14cdcc1e3a5933ee0896421cb43364c42d32bc21e024f649146f685ef6c071c0"
+      },
+      "python3-certifi": {
+        "version": "2023.11.17-1",
+        "sha256": "1a7ee6751fdc263319f4a2e559e8104f7a1e9af0cdb9926e5a145ebfec0dd148"
+      },
+      "python3-chardet": {
+        "version": "5.2.0+dfsg-1",
+        "sha256": "042ec127434ad634a1f312514680b8d0de7bd1e9733b255d93170a6bb843a043"
+      },
+      "python3-compose": {
+        "version": "1.29.2-6ubuntu1",
+        "sha256": "adb4d3d4dac3d276162f744b43590315c2f2b77922ee3fc676fd0c58b5379f06"
+      },
+      "python3-dateutil": {
+        "version": "2.8.2-3ubuntu1",
+        "sha256": "cdee46578ba57ad77ade552a1c8b92d7b9350384c60564cc22aafb898c517d68"
+      },
+      "python3-distlib": {
+        "version": "0.3.8-1",
+        "sha256": "17d80184518c4403dcfecc03d62a75f78643e5e5cd59a926c7fcd97dea4208a8"
+      },
+      "python3-distro": {
+        "version": "1.9.0-1",
+        "sha256": "eca0e60a27431b6f5d13067e9c78441d38c19108e4896da6f512adc6193d269a"
+      },
+      "python3-dnspython": {
+        "version": "2.6.1-1ubuntu1",
+        "sha256": "5d4a26bc9d3ede2d9a3b6fa0af72dfeb72215c9ef4043241cf90f0d8a8d1184f"
+      },
+      "python3-docker": {
+        "version": "5.0.3-1ubuntu1.1",
+        "sha256": "18dded4db70b1ba81c57d6be90e44c6c1167ed217f534e6980d30e403205bbf2"
+      },
+      "python3-dockerpty": {
+        "version": "0.4.1-5",
+        "sha256": "f0c35b23f15f459e208867b49f8a9f35d50151e5194c1d949f90d06e37e8e64e"
+      },
+      "python3-docopt": {
+        "version": "0.6.2-6",
+        "sha256": "3753e845ccc9d3cd2f1ca718e4f868c5006e978cb9b9c587dc3e0d7277812fb4"
+      },
+      "python3-dotenv": {
+        "version": "1.0.1-1",
+        "sha256": "6e5ce9539e31e39467330d6072ab1e03edd79a6048ef05e2e2e49f0684611f0f"
+      },
+      "python3-filelock": {
+        "version": "3.13.1-1",
+        "sha256": "e03bc870c69e6c439824cfa8f0266fde4db5b848b6ced1d4c040623530ce8ffa"
+      },
+      "python3-google-auth": {
+        "version": "1.5.1-3",
+        "sha256": "765aebcf1e6f7fcaec41ab2b03cbd760275fa99f5b13f1f55b716f703a186cdb"
+      },
+      "python3-httplib2": {
+        "version": "0.20.4-3ubuntu0.1",
+        "sha256": "49b9bc8c0190f506d97605623cff309f98be845e650f8d18440147deae5c77de"
+      },
+      "python3-idna": {
+        "version": "3.6-2ubuntu0.2",
+        "sha256": "9094258aba489349e87bbd3ed561c727c5c19f6b940835a431b4f89bae32c602"
+      },
+      "python3-importlib-metadata": {
+        "version": "4.12.0-1",
+        "sha256": "2948c1f4ff8a03b5b9badaabd8b5033ed27533b34e61567ee1653d29ffab9891"
+      },
+      "python3-importlib-resources": {
+        "version": "6.0.1-1",
+        "sha256": "b80bc9a94b78aa5c54b5182b7f588e515fe33f8b2be2e920074e7cd41a125e0f"
+      },
+      "python3-jinja2": {
+        "version": "3.1.2-1ubuntu1.3",
+        "sha256": "3929521159dd53451b0005ac6b8a1a8dbc42bf74ce83309b50389520f08a937c"
+      },
+      "python3-jsonschema": {
+        "version": "4.10.3-2ubuntu1",
+        "sha256": "109e90bb041b8e1d74bcb18d2d6fd7961fb8a140638743068b17383da25c4575"
+      },
+      "python3-jwt": {
+        "version": "2.7.0-1ubuntu0.6",
+        "sha256": "2a891eb29002f6227024cc85a66867e8b2b1aae399c61d654216fa2cee5b1174"
+      },
+      "python3-kubernetes": {
+        "version": "22.6.0-2",
+        "sha256": "44f9515d94aa39ec87f75fc05c9d8603a6e8c87149e3a23cc5d8f2473ec1c815"
+      },
+      "python3-launchpadlib": {
+        "version": "1.11.0-6",
+        "sha256": "5c6eacd5deae0da0839a614e7c80ec371a0b5d1482af96ca952ff71a33804979"
+      },
+      "python3-lazr.restfulclient": {
+        "version": "0.14.6-1",
+        "sha256": "a8898636573c29de3e0f4b4de74281cc8a792ddedcb3cc5065c3ef952e6b53e1"
+      },
+      "python3-lazr.uri": {
+        "version": "1.0.6-3",
+        "sha256": "57efe41f87535afbb226f13755cf8a8e7d41f1c646ef70b982d93a4eb67ad782"
+      },
+      "python3-more-itertools": {
+        "version": "10.2.0-1",
+        "sha256": "f6ad092c9568b044befdb7d6edfd3f9ea35ec31de01c26fafac20a32c0d7b3e1"
+      },
+      "python3-netaddr": {
+        "version": "0.8.0-2ubuntu1",
+        "sha256": "c80aadc72cf18fea752282970d1b0fb1f05b0f1c04a00e1259e0e105c2f0e7f6"
+      },
+      "python3-oauthlib": {
+        "version": "3.2.2-1ubuntu0.1",
+        "sha256": "a21f8d0e84184f813972216ae8031ae8dcf4e1f2aad9868d431e34eae88fd046"
+      },
+      "python3-openshift": {
+        "version": "0.13.2-1",
+        "sha256": "74980af90b4622fe360a03cd235f0792fa493a2085269c39903daac96e8aa15a"
+      },
+      "python3-packaging": {
+        "version": "24.0-1",
+        "sha256": "decc936e9512c2de78fcf9e8d8459ce58952c40bf8bd1f06e62556d7fe887db6"
+      },
+      "python3-pip": {
+        "version": "24.0+dfsg-1ubuntu1.3",
+        "sha256": "4e1af0b6f0b52c847ffa7b192b9f650845b99ff300138af05ab9a6252eb75682"
+      },
+      "python3-pip-whl": {
+        "version": "24.0+dfsg-1ubuntu1.3",
+        "sha256": "4b7c50db8f261b208c1d9cde8db148c1f682cc516957b986ada5088cfcee1359"
+      },
+      "python3-pkg-resources": {
+        "version": "68.1.2-2ubuntu1.2",
+        "sha256": "13caaa69d5ba8b02e90087d4bcef714c0581e591e820804d15d12f582055147a"
+      },
+      "python3-platformdirs": {
+        "version": "4.2.0-1",
+        "sha256": "8295e24e3845473bd013df06b6beac1d8813a45fd636132e8ef737db66eba94f"
+      },
+      "python3-pyasn1": {
+        "version": "0.4.8-4ubuntu0.4",
+        "sha256": "52631f7847f126773bdebd86339fbe349782083e44cf2fa3cb45a1c153f0195d"
+      },
+      "python3-pyasn1-modules": {
+        "version": "0.2.8-1",
+        "sha256": "595f9684f9a8dc4dbbba560d868208e43112fb51d3bccf458f1752edb3a6cf54"
+      },
+      "python3-pyparsing": {
+        "version": "3.1.1-1",
+        "sha256": "ec2395b1fe34a7a828f5cfabc4262217f6a86fb6ecb993fc18fbad3fc9edabba"
+      },
+      "python3-requests": {
+        "version": "2.31.0+dfsg-1ubuntu1.2",
+        "sha256": "ee4785403eecf620f91cc0724b3017a5893f474f3dd3a521a13e15ef33ab5669"
+      },
+      "python3-requests-oauthlib": {
+        "version": "1.3.1-1",
+        "sha256": "4a99100e77813567b3b06bdaf36d7c65d89bcba9f3d02cc96fe2c795df9c2455"
+      },
+      "python3-resolvelib": {
+        "version": "1.0.1-1",
+        "sha256": "392748bce6d9018347e668bc9ceda89b661bd02a24cd1b240be295b54ec1dd9f"
+      },
+      "python3-rsa": {
+        "version": "4.9-2",
+        "sha256": "ceb03ca9b6c3287a4cdd715b7f2bfe6a620443bc68b56438c82f9ce371509535"
+      },
+      "python3-setuptools": {
+        "version": "68.1.2-2ubuntu1.2",
+        "sha256": "27ede03d8c5046c30cf1dcdc8835708408d27bdd3561e881b5d66656e6ff23e7"
+      },
+      "python3-setuptools-whl": {
+        "version": "68.1.2-2ubuntu1.2",
+        "sha256": "edfa94cc1f6a33af99cfaf6ebfe35dbcd9c4bdd8555b90c0d8e78479faf5c8f0"
+      },
+      "python3-six": {
+        "version": "1.16.0-4",
+        "sha256": "54e6bb624a89feccbcf6bc16f0641b9aa24231dd1988d4e0b50f430b44a7a1ae"
+      },
+      "python3-software-properties": {
+        "version": "0.99.49.4",
+        "sha256": "856df960f441aee189ac1851d79838bc3dc3287b4f48a4c2d5e56d47b93d41bd"
+      },
+      "python3-texttable": {
+        "version": "1.6.7-1",
+        "sha256": "a6ddd6c486bb8e43307241aedb2b2bd26e44aed4059be619484a83d066eb8ba5"
+      },
+      "python3-typing-extensions": {
+        "version": "4.10.0-1",
+        "sha256": "6aa1ce3d7aff6a7a1b9f12bd6d7f2ecb9015a394f0be2688de5dde1d75c40e8a"
+      },
+      "python3-urllib3": {
+        "version": "2.0.7-1ubuntu0.8",
+        "sha256": "ea97aaa35a8d55fcdba5a00984bf6ecf35e632e70a9c120e6b195a876c221700"
+      },
+      "python3-virtualenv": {
+        "version": "20.25.0+ds-2",
+        "sha256": "413b3ae0956f5858a499c9cbe7c271dca85e4e6727bd6157d19c834a070c78ce"
+      },
+      "python3-wadllib": {
+        "version": "1.3.6-5",
+        "sha256": "39d92d3a942b42a7a96e08ac09d20cbacb9138c407bdff02aec5ac4379159fe4"
+      },
+      "python3-websocket": {
+        "version": "1.7.0-1",
+        "sha256": "9cbf7b4e2cd9f663d53e7f24d8bdd0518e36a893c6a224edab788cfcf4b6dbdc"
+      },
+      "python3-wheel": {
+        "version": "0.42.0-2",
+        "sha256": "e1a4076425d3d1f1772b11bff6a025055723b2d0a4972f9519849ddaa8cd3953"
+      },
+      "python3-wheel-whl": {
+        "version": "0.42.0-2",
+        "sha256": "5bfc43e56fd5202be42a51184fd60779915a5cea169a668319e7f2fb0022f589"
+      },
+      "python3-zipp": {
+        "version": "1.0.0-6ubuntu0.1",
+        "sha256": "71fdd21f49318f76ce66df039ce11a79eaad87dc6b27aab1d6449273b177383c"
+      },
+      "readline-common": {
+        "version": "8.2-4build1",
+        "sha256": "879bfd7f8a9bc4c0f7cdc777cdd8bc6de5f8c4a2ac80c060322a1b22f13504bb"
+      },
+      "sensible-utils": {
+        "version": "0.0.22",
+        "sha256": "410c29ff82c6916d14e235b511287e67a45cb78d509b19aab48608acdc941254"
+      },
+      "sgml-base": {
+        "version": "1.31",
+        "sha256": "b112268e2feca483398805e92e29e31b07592ddbc4bb021bd5f8f64f8042ca86"
+      },
+      "software-properties-common": {
+        "version": "0.99.49.4",
+        "sha256": "36e179d8d4f8be092b090db03c68dd4b9214c1917e4f5ab77b9ba06bf85723ae"
+      },
+      "ssh": {
+        "version": "1:9.6p1-3ubuntu13.20",
+        "sha256": "de0b16eb072b8659e66a6cdaeff1c2244e6c8849c2300f0e0f4ed913fe1675e9"
+      },
+      "systemd-dev": {
+        "version": "255.4-1ubuntu8.19",
+        "sha256": "f476e942684b1dc5a17ddfc5f375047bcdfe50f9ef57a43dcd74a18c93906622"
+      },
+      "tzdata": {
+        "version": "2026f-0ubuntu0.24.04.1",
+        "sha256": "9e6592d18ebbe2ac04f931089bb1d01836fc9702eb2514e3ad4a65eac5b50ca3"
+      },
+      "ucf": {
+        "version": "3.0043+nmu1",
+        "sha256": "397e541af11db776ed7facf1674ee37b56e7de51348c9f077d7a283912c4b458"
+      },
+      "virtualenv": {
+        "version": "20.25.0+ds-2",
+        "sha256": "e46e38fbe97a94dafda83228f9fe602c1a050a1f790b7798ffc4c14e8009f4d4"
+      },
+      "xml-core": {
+        "version": "0.19",
+        "sha256": "0775fdd720d5ed81250da73a1d825a863be7a997122ae11077c89db37d82cb6d"
+      }
+    },
+    "noble/amd64": {
+      "containerd.io": {
+        "version": "2.4.2-4~ubuntu.24.04~noble",
+        "sha256": "15cc3d6c64422ed278f60cb3c9a5df760a3de38055affc335c6ee40c12411b75"
+      },
+      "curl": {
+        "version": "8.5.0-2ubuntu10.16",
+        "sha256": "3c5ca6af64370cfb0fac85876d8025563005cbd399fcaf7e34bbde9051058ae0"
+      },
+      "dbus": {
+        "version": "1.14.10-4ubuntu4.1",
+        "sha256": "0d59be1393d5b01552edbf16c7b9357c473bf625aa47365ce2e8eef6da1dd2e1"
+      },
+      "dbus-bin": {
+        "version": "1.14.10-4ubuntu4.1",
+        "sha256": "0d2c7e425967039594ea099f6128231769e1ed2cc2f6fd7d895fea135c9e1964"
+      },
+      "dbus-daemon": {
+        "version": "1.14.10-4ubuntu4.1",
+        "sha256": "785ad36aafc8912300e44a1cea438e28ea36fb94c631f5849408aea85d2ab2bf"
+      },
+      "docker-buildx-plugin": {
+        "version": "0.39.1-1~ubuntu.24.04~noble",
+        "sha256": "a9ecd4ab59dbd52f395d07712a840bc7d145c5f8bec4880d5531e0443aeceba5"
+      },
+      "docker-ce": {
+        "version": "5:29.10.1-1~ubuntu.24.04~noble",
+        "sha256": "79d7738aaf80901e4f7670d6307aaf140602838190d95c401e3d81de2e2e3b49"
+      },
+      "docker-ce-cli": {
+        "version": "5:29.10.1-1~ubuntu.24.04~noble",
+        "sha256": "0d5ea2fbce633569e771faa9af8c983721b7403a4096e3c7e9f98287de316574"
+      },
+      "docker-compose-plugin": {
+        "version": "5.8.1-1~ubuntu.24.04~noble",
+        "sha256": "9929835b00e60dadf2e8e7b843c2cd3fc3920cc3ea7148db4d1f15c9287eae10"
+      },
+      "dpkg": {
+        "version": "1.22.6ubuntu6.6",
+        "sha256": "ceb6aa4da59fbcb8a3b0549b4280c60b7d849b519859797c8668bdfbe378fb3b"
+      },
+      "ethtool": {
+        "version": "1:6.7-1build1",
+        "sha256": "b0f36f1da7a0438aac6e537453dc1a3c817b1b88e49230ed25943a94b73aa226"
+      },
+      "gcc-14-base": {
+        "version": "14.2.0-4ubuntu2~24.04.1",
+        "sha256": "b95c172411a7fdae70307cf33a9f5320ba5e056b556454543dd5b679d5ce1c4f"
+      },
+      "gir1.2-girepository-2.0": {
+        "version": "1.80.1-1",
+        "sha256": "fde3d3a4ef2b997bda1904ccd340f0c82abd7cae5c3e96a1519326b91caac19a"
+      },
+      "gir1.2-glib-2.0": {
+        "version": "2.80.0-6ubuntu3.10",
+        "sha256": "8fea23cc31ce22d9623049b966a1c6cda2c08da7ef7fedc9b51ffcb9602fdd3d"
+      },
+      "gir1.2-packagekitglib-1.0": {
+        "version": "1.2.8-2ubuntu1.5",
+        "sha256": "f499a8403c1c51f018346dc130144110a9943c9473e5ec596387180acd4347f2"
+      },
+      "git": {
+        "version": "1:2.43.0-1ubuntu7.5",
+        "sha256": "ed3a35ddf6bc131de8153dcbb66ffacb62285504d4fbb9ee8f6ef0507b71b77e"
+      },
+      "gpg": {
+        "version": "2.4.4-2ubuntu17.6",
+        "sha256": "34a775d73a2fe9b6e9205668e39954fe0c1e5c046b1a30c307c7d1e6e22cd1a7"
+      },
+      "gpgconf": {
+        "version": "2.4.4-2ubuntu17.6",
+        "sha256": "59d35df3b5d7e6dd8235c39c56f8008d1380275765d1a10343e5b9be185e2b7a"
+      },
+      "iproute2": {
+        "version": "6.1.0-1ubuntu6.4",
+        "sha256": "f6c91ec6dba02f8965c88f901205c7db72bc8bf38ef1fdfaaee51030dfa145ea"
+      },
+      "iptables": {
+        "version": "1.8.10-3ubuntu2",
+        "sha256": "d341e8ffc42ca035f5aa0fd9a798c8d2b2edb019225dc11f4dac16edf9c57840"
+      },
+      "jq": {
+        "version": "1.7.1-3ubuntu0.24.04.3",
+        "sha256": "da7ab71a9a6f83fa43578bc73cb04c215c5d505cdd49e3a50d488d439d7cafbf"
+      },
+      "libacl1": {
+        "version": "2.3.2-1build1.1",
+        "sha256": "f2bfd3f8f00413d5f1f04fc723063803c56ac0f1e0efae3bc41f2d7276972ec3"
+      },
+      "libapparmor1": {
+        "version": "4.0.1really4.0.1-0ubuntu0.24.04.9",
+        "sha256": "75b570d7517e24c3693c4503b4691ac1fd82934d93faa91460309f22104c5617"
+      },
+      "libappstream5": {
+        "version": "1.0.2-1build6",
+        "sha256": "2c5d097a0ec6e918f986028844fc840d773bcf84a5a685a901f438dd48dcfe17"
+      },
+      "libapt-pkg6.0t64": {
+        "version": "2.8.4ubuntu0.1",
+        "sha256": "a50f3e68a793f90b05f44a4b5f2f59f3ec7687e39b5d8bbd1da44c84671fa3d6"
+      },
+      "libargon2-1": {
+        "version": "0~20190702+dfsg-4build1",
+        "sha256": "e2c50cb5c50ca598585397f4d4ce43e6f0b5e3ddc212c23b30bdb34ca4a61f66"
+      },
+      "libassuan0": {
+        "version": "2.5.6-1build1",
+        "sha256": "59c6ee6aa6fffb5d181f37373baec18c26791f5d1c907ceeb62163460b11daf2"
+      },
+      "libaudit1": {
+        "version": "1:3.1.2-2.1ubuntu0.1",
+        "sha256": "326a55fce45a620f12b98baf581fb037eb0fcea1ab3969c54cf177f51be8abfe"
+      },
+      "libblkid1": {
+        "version": "2.39.3-9ubuntu6.7",
+        "sha256": "fc5c1719f0ab587554d299f8362523257fb1033aed987168d50697b95cf50562"
+      },
+      "libbpf1": {
+        "version": "1:1.3.0-2build2",
+        "sha256": "5654cbb145c2b299472cd208dd06c7dc09bf06cad4c4663fc42a865a51a0d96f"
+      },
+      "libbrotli1": {
+        "version": "1.1.0-2ubuntu0.1",
+        "sha256": "70b188a86d81f30d7510aab30e25d638ed5037dded6691af1533952b71ac61de"
+      },
+      "libbsd0": {
+        "version": "0.12.1-1build1.1",
+        "sha256": "f3857b0863ac5cfd4263e9bf6cfb1d4be88d5321e4070d5bc2b62b0949e6c86f"
+      },
+      "libbz2-1.0": {
+        "version": "1.0.8-5.1ubuntu0.1",
+        "sha256": "36ee08b00b1ee5018b2fce02881b7d2d73c9b4e32990bde3388400d86c48126a"
+      },
+      "libc6": {
+        "version": "2.39-0ubuntu8.12",
+        "sha256": "d821b41fc59cb4978ecd53bc83e5c964ac15d305c8d2ac4c8a35aebe55010fb9"
+      },
+      "libcap-ng0": {
+        "version": "0.8.4-2build2",
+        "sha256": "cf1e9437ac7ddf6539dbe87b68858cbdef84d78c6aac243ab3b6e564a52ed930"
+      },
+      "libcap2": {
+        "version": "1:2.66-5ubuntu2.4",
+        "sha256": "23c627c77c66552a658e62852f244f4946dc543898e0ec5428d5dc6bffde2d6a"
+      },
+      "libcap2-bin": {
+        "version": "1:2.66-5ubuntu2.4",
+        "sha256": "a8c875e1711a7a101e995814e6500c826cb658551660ef967ec15fbda79a3997"
+      },
+      "libcbor0.10": {
+        "version": "0.10.2-1.2ubuntu2",
+        "sha256": "6ae45862612eb5d9918a005b882a67b722428cfde06d56bb651d3c04a47f4d2d"
+      },
+      "libcom-err2": {
+        "version": "1.47.0-2.4~exp1ubuntu4.1",
+        "sha256": "7ab24d3057dabf86db8f771ad6e43f073ed86b6b950d6e8ba22cb9fe6707bbc9"
+      },
+      "libcrypt1": {
+        "version": "1:4.4.36-4build1",
+        "sha256": "9474785cd6f398512bf8c305c3901dbb111569dccb6f5832002373c0a8ac5832"
+      },
+      "libcryptsetup12": {
+        "version": "2:2.7.0-1ubuntu4.2",
+        "sha256": "f6f6a7f35104da711997b52c92ab91ce1f47dd039d276d5beb797d713447c9f2"
+      },
+      "libcurl3t64-gnutls": {
+        "version": "8.5.0-2ubuntu10.16",
+        "sha256": "f3993897876cd03ea10941c9b364965ff95d0226459f31f6c5f5b93562c80798"
+      },
+      "libcurl4t64": {
+        "version": "8.5.0-2ubuntu10.16",
+        "sha256": "8196381b41f0078083a2a52b43f7e7ca9b0b79e5325451bf3948e4af7693cd8d"
+      },
+      "libdb5.3t64": {
+        "version": "5.3.28+dfsg2-7",
+        "sha256": "a78a25c8fad8fdd0b7bc6b297da5d5685579be1e57732aa47870830e4a13161e"
+      },
+      "libdbus-1-3": {
+        "version": "1.14.10-4ubuntu4.1",
+        "sha256": "5d630480f04b4b442300ce847a3fa705ea4d14d80ba6de91f99b51a4e4953b08"
+      },
+      "libdevmapper1.02.1": {
+        "version": "2:1.02.185-3ubuntu3.2",
+        "sha256": "0d43a02b9030a50edbc49c9580f88f01eef2b043baad1c6200672c39643c0efe"
+      },
+      "libduktape207": {
+        "version": "2.7.0+tests-0ubuntu3",
+        "sha256": "6b7df26e298b890ebe6ca7b0d87fcfddb103b728b8fd731469ba5135d0bac183"
+      },
+      "libdw1t64": {
+        "version": "0.190-1.1ubuntu0.2",
+        "sha256": "c800c13afd056e8338c0cc56f8b74fd48174d75758fb7c1bb97046b4fd9f3cdb"
+      },
+      "libedit2": {
+        "version": "3.1-20230828-1build1",
+        "sha256": "3afbc8ddf835049dd4d88275b9d13680e4c4cdd59e191cbd63424152cc08e00e"
+      },
+      "libelf1t64": {
+        "version": "0.190-1.1ubuntu0.2",
+        "sha256": "5c801e4dcaa377b8d122f55551d9a1b846c75f126608ab053636c1472b44a008"
+      },
+      "libexpat1": {
+        "version": "2.6.1-2ubuntu0.8",
+        "sha256": "2f602b6436fc3364c17cdc185c9108f8a7ed223577966bac300a4dc3a2291417"
+      },
+      "libfdisk1": {
+        "version": "2.39.3-9ubuntu6.7",
+        "sha256": "714f0511f9eb0205da91f368fff37466369f2ee4cdded5707befac3466a2a3c6"
+      },
+      "libffi8": {
+        "version": "3.4.6-1build1",
+        "sha256": "637e6a7744de08cd331a41f4efd0d24e6ea9064843dea9d1c6ca87bdb5f038a2"
+      },
+      "libfido2-1": {
+        "version": "1.14.0-1build3",
+        "sha256": "1dfed970b870e3c949b983f2bcc28e33e1a1207c6cf5a60ee2cb226bb02b1da7"
+      },
+      "libgcc-s1": {
+        "version": "14.2.0-4ubuntu2~24.04.1",
+        "sha256": "aa7fadbe33b78bcf99885318040601c550c208929565b179891d9a3cc2aa68cd"
+      },
+      "libgcrypt20": {
+        "version": "1.10.3-2ubuntu0.2",
+        "sha256": "957b9eeaa83cf6f2d5d5d76dbb8aa31d3297e6781d8a02fa08dcc897ae650a0b"
+      },
+      "libgdbm-compat4t64": {
+        "version": "1.23-5.1build1",
+        "sha256": "fb8564afd7b7d74d55207070ba50339478e22d29a39ec740dc482f069ac7ee65"
+      },
+      "libgdbm6t64": {
+        "version": "1.23-5.1build1",
+        "sha256": "18d6d74a5c038b458d95ba0c0909e0f086cd50bb9a0fee32697902724fc5645e"
+      },
+      "libgirepository-1.0-1": {
+        "version": "1.80.1-1",
+        "sha256": "67ab4f3dc402229519f36f63b24a987a123a611e21cbef71ed4a110ed339e547"
+      },
+      "libglib2.0-0t64": {
+        "version": "2.80.0-6ubuntu3.10",
+        "sha256": "ff1b650f655b36dfe202fdbae6bb02b363c7257b6dd23e4f95ab61f716190df3"
+      },
+      "libglib2.0-bin": {
+        "version": "2.80.0-6ubuntu3.10",
+        "sha256": "0c60e75d4b5acadc44196bc9fd07eb15d6921c6d4f0a43406f028ed3c8aa458d"
+      },
+      "libgmp10": {
+        "version": "2:6.3.0+dfsg-2ubuntu6.1",
+        "sha256": "285f8a505dfa8e1b33f357a9d8d3477ad35bf18c0b34771a6df4c25923f3ae0d"
+      },
+      "libgnutls30t64": {
+        "version": "3.8.3-1.1ubuntu3.6",
+        "sha256": "b8944756260c5ea6b7fac019745f931f905aa7a4df0763676b1b25c911b692e2"
+      },
+      "libgpg-error0": {
+        "version": "1.47-3build2.1",
+        "sha256": "93654ee8180a73a0363f25c51dc673d67cbabcbecd164187b8a2deb54d007aef"
+      },
+      "libgssapi-krb5-2": {
+        "version": "1.20.1-6ubuntu2.12",
+        "sha256": "c55fd903e1906f38fc9ccf7ecc4f1f38c72a9a417ae2a4642cdcbfd53b3b7677"
+      },
+      "libgstreamer1.0-0": {
+        "version": "1.24.2-1ubuntu0.2",
+        "sha256": "ba473ab3123e9ab21ec219cd618252c565ae273e097f1b5a743c837dca63fa85"
+      },
+      "libhogweed6t64": {
+        "version": "3.9.1-2.2build1.1",
+        "sha256": "a9b5f7e9d49ba9060e1c933567046fbc6feab6096799cbf550b7214dc9b0f49b"
+      },
+      "libicu74": {
+        "version": "74.2-1ubuntu3.2",
+        "sha256": "1a4465788cd7b4dc9ebb48d1111794c00d3404c3a25c4b899c909258f95e1f8b"
+      },
+      "libidn2-0": {
+        "version": "2.3.7-2build1.1",
+        "sha256": "46bfd10df095a23b65f58115de47a547c9a2d14627749bd0423ae78c14be77d3"
+      },
+      "libip4tc2": {
+        "version": "1.8.10-3ubuntu2",
+        "sha256": "eb381f8ff0469534df3f1b146c3eb8baa6e36f8cfcdf2e3e039398322930d0a4"
+      },
+      "libip6tc2": {
+        "version": "1.8.10-3ubuntu2",
+        "sha256": "b98b88eb6aa14a902ea1aebc3b12ddd140572545ae1fc6428cb0868c31671d05"
+      },
+      "libjansson4": {
+        "version": "2.14-2build2",
+        "sha256": "0cf79113f5d193ce9af2be2ff4b2c3b30dd4e55a0b6c47f7d28f6c849ff3aa60"
+      },
+      "libjq1": {
+        "version": "1.7.1-3ubuntu0.24.04.3",
+        "sha256": "57b6846719ac84caf7b3949f98d0f9177bba5eb7c13d23d13cdb301efbd4eeff"
+      },
+      "libjson-c5": {
+        "version": "0.17-1build1",
+        "sha256": "3ac608d78e9e981e14ba7ceb141a46e3dd3ae8d6dbb3a7ecafd2698fe9930584"
+      },
+      "libk5crypto3": {
+        "version": "1.20.1-6ubuntu2.12",
+        "sha256": "418e89e180a4869997c1e67c3a60c0288e47ff2c86da64a48acc6a2ae87a1622"
+      },
+      "libkeyutils1": {
+        "version": "1.6.3-3build1",
+        "sha256": "0679f198b0128179e46cdf956fb2022c23c758664c00bc8efa0382d509683a8a"
+      },
+      "libkmod2": {
+        "version": "31+20240202-2ubuntu7.2",
+        "sha256": "a9cbdc424bc0a5c8af3d6445488a48de76df5ff4d76b7dab8aaf88f712358bbc"
+      },
+      "libkrb5-3": {
+        "version": "1.20.1-6ubuntu2.12",
+        "sha256": "54b88e9bb6a98d6f4792948d6d87a1fdcfbcfef2b98498b59d71208c3cdf2c66"
+      },
+      "libkrb5support0": {
+        "version": "1.20.1-6ubuntu2.12",
+        "sha256": "f13093e6ef78a4af392ae67106a329783b2703fa51b5b32d25f7ec335fc15f76"
+      },
+      "libldap2": {
+        "version": "2.6.10+dfsg-0ubuntu0.24.04.1",
+        "sha256": "7f3f8e565401256f21d5aa562c9f92dbb63537b73aaea6283e4db5264f1598f4"
+      },
+      "liblz4-1": {
+        "version": "1.9.4-1build1.1",
+        "sha256": "319331270d5cc52d5ebffe51c941d7b01b432bc402c2924b557209a64d4ecbad"
+      },
+      "liblzma5": {
+        "version": "5.6.1+really5.4.5-1ubuntu0.4",
+        "sha256": "5bcf5da2339331e21d3f42a831e82c61c54c6b2f29804010e8d59abd0ae52167"
+      },
+      "libmd0": {
+        "version": "1.1.0-2build1.1",
+        "sha256": "e5ba01d3c41f256aaf57ec59aa0554857162e3e7f97cdfbff1ed2c0e8d720ee7"
+      },
+      "libmnl0": {
+        "version": "1.0.5-2build1",
+        "sha256": "5170658bf0eaf54a8c7d53061ca6b47a6cf33a83543a75fa521de7046cb7197a"
+      },
+      "libmount1": {
+        "version": "2.39.3-9ubuntu6.7",
+        "sha256": "ba2d9375c6464167172a07578e89ab7487ce2cfa8159a2fdae664563990bf47b"
+      },
+      "libncursesw6": {
+        "version": "6.4+20240113-1ubuntu2.2",
+        "sha256": "579c9488755d1ddd70f66480cafd2f68776f68314d15d9cf4b5449d0de0fc968"
+      },
+      "libnetfilter-conntrack3": {
+        "version": "1.0.9-6build1",
+        "sha256": "6d32a4c4618eb7d6c0d989591d28637a9acdfa86dfe22e42e9ac9cc25d882a97"
+      },
+      "libnettle8t64": {
+        "version": "3.9.1-2.2build1.1",
+        "sha256": "6d97fbc1972633083f08f51ccab433606c97bbceb897c631c66495117ca3406f"
+      },
+      "libnfnetlink0": {
+        "version": "1.0.2-2build1",
+        "sha256": "f557a287af2ca00df5dbf632c6b77d77479139ffb51c83e3de9766eb609b5d63"
+      },
+      "libnftables1": {
+        "version": "1.0.9-1ubuntu0.1",
+        "sha256": "fcaee001747a6adaa0cd9337fef437b3aa7a7a6d5246b62fbd4784d3d6a5009e"
+      },
+      "libnftnl11": {
+        "version": "1.2.6-2build1",
+        "sha256": "e5bde5c9cbb95082700011f0b7ef2c0a41900b0a9fd7434f6e90448e2a7b4e50"
+      },
+      "libnghttp2-14": {
+        "version": "1.59.0-1ubuntu0.5",
+        "sha256": "6df9ad33bf0962b5a1c290cf463920e5f1ca99a127e0084611faf8ddfa31d3c9"
+      },
+      "libnpth0t64": {
+        "version": "1.6-3.1build1",
+        "sha256": "b380eca1221a9ac855427652452801c5ca9161dd69e12446d300524eba00944e"
+      },
+      "libonig5": {
+        "version": "6.9.9-1build1",
+        "sha256": "605f42287d2bcb6c84f5a02377c7cd777090c5e857259a4030a571989f19dde2"
+      },
+      "libp11-kit0": {
+        "version": "0.25.3-4ubuntu2.2",
+        "sha256": "e7c58aeac19d89f5f1492dfaa52b8623bcd56edc40983f5243ad56d94f477bf2"
+      },
+      "libpackagekit-glib2-18": {
+        "version": "1.2.8-2ubuntu1.5",
+        "sha256": "1547df2ca59565e255616c8ffa9ca4088a48584103f92bbe56e1f3da984f902f"
+      },
+      "libpam-modules": {
+        "version": "1.5.3-5ubuntu5.7",
+        "sha256": "c8e86ef52e3a743dc67d90f4c6654f7f529deafa6a523fe9076e809785aeea18"
+      },
+      "libpam-modules-bin": {
+        "version": "1.5.3-5ubuntu5.7",
+        "sha256": "e6753b038042cd007843cbc79a81e732d82d0d2415bcf78ff2120c50b5e54f82"
+      },
+      "libpam-systemd": {
+        "version": "255.4-1ubuntu8.19",
+        "sha256": "13502b9312806056236adc9dee09be60f2d4cb47582a8f48d9389ad0848f551e"
+      },
+      "libpam0g": {
+        "version": "1.5.3-5ubuntu5.7",
+        "sha256": "1d7f54e77f0455ab5e607cd5e78b576801d8efdc66115e02cf3c6e708d093667"
+      },
+      "libpcre2-8-0": {
+        "version": "10.42-4ubuntu2.2",
+        "sha256": "f41da7cb7e979d6b037ea92650c72ec8ec532ec3c93aa8d5b997207de56695ea"
+      },
+      "libperl5.38t64": {
+        "version": "5.38.2-3.2ubuntu0.7",
+        "sha256": "134f2d9341d97b8a3582df4d646f8da19d505aa75eb42e67cefb7570c42be7cc"
+      },
+      "libpolkit-agent-1-0": {
+        "version": "124-2ubuntu1.24.04.4",
+        "sha256": "a866dda52a6db409bf3da9006a06ada11b1b921af760f016d091a480ececa8ce"
+      },
+      "libpolkit-gobject-1-0": {
+        "version": "124-2ubuntu1.24.04.4",
+        "sha256": "e19b4dda5c402bf2982bd454c84177acd54f4c7b67b83c949b2c72443c10531e"
+      },
+      "libproc2-0": {
+        "version": "2:4.0.4-4ubuntu3.3",
+        "sha256": "8a73e2656ddcdb078e06e20abb5a92b182145e12376a9a9282db8374da34d228"
+      },
+      "libpsl5t64": {
+        "version": "0.21.2-1.1build1",
+        "sha256": "a6c85d1303ae90b6a3209d73c4f047f82c27cdc963c48adfd95dd7abca64f039"
+      },
+      "libpython3-stdlib": {
+        "version": "3.12.3-0ubuntu2.1",
+        "sha256": "57ebb378c59d2f9ef479bee0abc933c560878cc10e2c3af8e05d6fdb2ed63da4"
+      },
+      "libpython3.12-minimal": {
+        "version": "3.12.3-1ubuntu0.18",
+        "sha256": "d79b8b27a0c92f47658ee72dd5c120063dba237c7d2e54c3748496ec867b17db"
+      },
+      "libpython3.12-stdlib": {
+        "version": "3.12.3-1ubuntu0.18",
+        "sha256": "25749b7d11d40a3ee0b0acb8d6def294e9cdf5910a11d10ddb9a0114bfeaa1f9"
+      },
+      "libreadline8t64": {
+        "version": "8.2-4build1",
+        "sha256": "563977a16df03b611f5239cc1e9a0426e86479fcc616b5c9e200ea32063119e5"
+      },
+      "librtmp1": {
+        "version": "2.4+20151223.gitfa8646d.1-2build7",
+        "sha256": "967a39dbc14236d1580ede01d80fd78444668572e716734e1ac66c175052594e"
+      },
+      "libsasl2-2": {
+        "version": "2.1.28+dfsg1-5ubuntu3.2",
+        "sha256": "6e9e95a9ff7b71109f059d0521663b6057e588409d76953e964276a82e06c8cb"
+      },
+      "libsasl2-modules-db": {
+        "version": "2.1.28+dfsg1-5ubuntu3.2",
+        "sha256": "1c45409d23646a2526f88ac894e415ea8a111e967a0f4904632b66262b3bb536"
+      },
+      "libseccomp2": {
+        "version": "2.5.5-1ubuntu3.1",
+        "sha256": "33fc96f1e008d27c042a3db9bcd16f7f4d49e866f7a3141b758a799328dbdc3f"
+      },
+      "libselinux1": {
+        "version": "3.5-2ubuntu2.1",
+        "sha256": "6abaa6c26f46ef17764c4a753e0e84de1cdadde5634fd2987621fdc617988d19"
+      },
+      "libsemanage2": {
+        "version": "3.5-1build5",
+        "sha256": "56102dcbd410416d03c5ffb80958f54ac63936f4d9eb3f6a98964e680a82ce37"
+      },
+      "libsepol2": {
+        "version": "3.5-2build1",
+        "sha256": "47272bab0c2fcc350431f9a8ae63afc49ce6d7e71e63c914639fbda6b1ca9f6a"
+      },
+      "libsmartcols1": {
+        "version": "2.39.3-9ubuntu6.7",
+        "sha256": "d14cc8058ed0a3722294ea14019ac079b7040ab9e160bd67cb5cd04f2fd7d3ad"
+      },
+      "libsqlite3-0": {
+        "version": "3.45.1-1ubuntu2.12",
+        "sha256": "37f8c86a04ede6f07344b78c1d8f49c5af06ceafd74f92f35e9db9275bef9ea4"
+      },
+      "libssh-4": {
+        "version": "0.10.6-2ubuntu0.6",
+        "sha256": "f9b019abe7ccae2d618108305f2f14eec8e52377623cbee1bcb11494a93156e2"
+      },
+      "libssl3t64": {
+        "version": "3.0.13-0ubuntu3.17",
+        "sha256": "39d433d97273dab1943ae15ad362d8c3dcd7c7f77135c67a15fd6a079dd7bc46"
+      },
+      "libstdc++6": {
+        "version": "14.2.0-4ubuntu2~24.04.1",
+        "sha256": "a51f8de7829211db961a31f02158058ad1a95f92ac6d0a5dff6350e2821c54c0"
+      },
+      "libstemmer0d": {
+        "version": "2.2.0-4build1",
+        "sha256": "131d145e9b110df4b4b953b5ab7b95a6531fab86e6d4b461728a63860fe00d53"
+      },
+      "libsystemd-shared": {
+        "version": "255.4-1ubuntu8.19",
+        "sha256": "f1da40ee32321000740cabe5cb4fe339350b8e83f2e98d0568695011fd4ec3eb"
+      },
+      "libsystemd0": {
+        "version": "255.4-1ubuntu8.19",
+        "sha256": "341983d7034366a9c2f34c2288805404802f2011032ffcdbcadb3194edbf161e"
+      },
+      "libtasn1-6": {
+        "version": "4.19.0-3ubuntu0.24.04.2",
+        "sha256": "f82c9ad142f952ea523bda5bfca7bb0802af3a50b8c0f0dd9ec18cdfa104bde7"
+      },
+      "libtinfo6": {
+        "version": "6.4+20240113-1ubuntu2.2",
+        "sha256": "b67a6df2bdab61d273eabebd208bb6a3fb12618a390a067e1ee305a409ff03d9"
+      },
+      "libudev1": {
+        "version": "255.4-1ubuntu8.19",
+        "sha256": "bab9dc308d71f6a5d7b91a50503ff3de70d49bcdad5e3aacfcbf951c88bb9260"
+      },
+      "libunistring5": {
+        "version": "1.1-2build1.1",
+        "sha256": "203d7657b5f54633fba1a9c9b784d556ef83c9f6787b3185ba55a88e07b865a3"
+      },
+      "libunwind8": {
+        "version": "1.6.2-3build1.1",
+        "sha256": "825cb8724bb6b3389587e30c03ab3381f56a2422cafe3b1945f37e055c65e942"
+      },
+      "libuuid1": {
+        "version": "2.39.3-9ubuntu6.7",
+        "sha256": "43c6f2ea80e8042f0635ba60e1d0aae78e83a07388ac6258befc938d492379a0"
+      },
+      "libwrap0": {
+        "version": "7.6.q-33",
+        "sha256": "36118b862539868408ee056411d6e470068d14c46e5296b29bfb744770f5d2ce"
+      },
+      "libxml2": {
+        "version": "2.9.14+dfsg-1.3ubuntu3.10",
+        "sha256": "c5a065f85c1e6f605741e365e40cad71c3ceb0e85e2791400bd35b8896e12ad1"
+      },
+      "libxmlb2": {
+        "version": "0.3.24-1~ubuntu0.24.04.1",
+        "sha256": "69916d794b0aad84ae3d4a7d08caa06e595bcd99c80af32c9b3eaa2eba342d4c"
+      },
+      "libxtables12": {
+        "version": "1.8.10-3ubuntu2",
+        "sha256": "c94063499d1b0b336f39607107efb7de95d52a5d4e7e6a9368a5f7308f05b714"
+      },
+      "libxxhash0": {
+        "version": "0.8.2-2build1",
+        "sha256": "75de256c2d162dfc541beb69a83f025742cd13329262af9059eff3ca42a53239"
+      },
+      "libyaml-0-2": {
+        "version": "0.2.5-1build1",
+        "sha256": "f5271b120d936dcc7ddf17b9e718df41d55386a6075555d0c634925eaef0b2ac"
+      },
+      "libzstd1": {
+        "version": "1.5.5+dfsg2-2build1.1",
+        "sha256": "dfcf25061e07aad7efd3f4f880ba5ad4d4d09ebe7fc8cc77ab6b8a161d6d4727"
+      },
+      "linuxptp": {
+        "version": "4.0-1ubuntu1.1",
+        "sha256": "4fdcbb6a67a2260ea6312c6e25bf03edbd206146d65242c50f3f8bc62378cc20"
+      },
+      "make": {
+        "version": "4.3-4.1build2",
+        "sha256": "1fe6a815b56c7b6e9ce4086a363f09444bbd0a0d30e230c453d0b78e44b57a99"
+      },
+      "mount": {
+        "version": "2.39.3-9ubuntu6.7",
+        "sha256": "240ce50f6385da193e7d0b622e40b3b780bf2ba1755bf88ee6cf4709a1c53cd7"
+      },
+      "nftables": {
+        "version": "1.0.9-1ubuntu0.1",
+        "sha256": "d648859fccde3c17b8b9b89993427564f91f394a39306db1f67bd5ea3ac42c6e"
+      },
+      "openssh-client": {
+        "version": "1:9.6p1-3ubuntu13.20",
+        "sha256": "5fb4429e9eff60a5b4ddb68ccf0c46ee67066b445794ede5fe181e64c4a8b795"
+      },
+      "openssh-server": {
+        "version": "1:9.6p1-3ubuntu13.20",
+        "sha256": "5d0d5eb672ddc27601e2da4e8465c5736dc73375a21bc1cd1834fcb08fb155bf"
+      },
+      "openssh-sftp-server": {
+        "version": "1:9.6p1-3ubuntu13.20",
+        "sha256": "111fb22cab9abf220b681f97eefa195ccfacef7d85561772ecef22e88db2d7bb"
+      },
+      "openssl": {
+        "version": "3.0.13-0ubuntu3.17",
+        "sha256": "05835f66bc11c55bfdaf39ad673914630a8c8e7acb82bf19dfe433a8ee88429b"
+      },
+      "packagekit": {
+        "version": "1.2.8-2ubuntu1.5",
+        "sha256": "7731a59a7c9acbd0e32d957184ffd3bfc0034a68ba6309f22b7d177ca14067a7"
+      },
+      "passwd": {
+        "version": "1:4.13+dfsg1-4ubuntu3.2",
+        "sha256": "139b51228c8065eefa3051f649d8480eb986f1cf629448e49d2eaf9813318412"
+      },
+      "perl": {
+        "version": "5.38.2-3.2ubuntu0.7",
+        "sha256": "5e95eaa0db06b3eb4c669c033a6a9347f47c2923c8fd1297c7d9c553c4f8d153"
+      },
+      "perl-base": {
+        "version": "5.38.2-3.2ubuntu0.7",
+        "sha256": "38045b6be63d521ab389b2fe619f0d22ad0582191605e6108a4c51b452090265"
+      },
+      "polkitd": {
+        "version": "124-2ubuntu1.24.04.4",
+        "sha256": "67f33d33ef0253a85297d77945e6b402027a58dea6cc2f18bb6fd2774f1068a6"
+      },
+      "procps": {
+        "version": "2:4.0.4-4ubuntu3.3",
+        "sha256": "08d7baeff0285804178a8ed99b49514f210d38881bd118157cd9e222646c17a5"
+      },
+      "python3": {
+        "version": "3.12.3-0ubuntu2.1",
+        "sha256": "e691b9cc40841c41bbdc50bd794c876cb1b1801306ea27b06e9a1458180df1e9"
+      },
+      "python3-apt": {
+        "version": "2.7.7ubuntu5.3",
+        "sha256": "f240266ebe34ec2562c277c4257b032a8546b479337fdba1536a8d19804d0eb2"
+      },
+      "python3-cffi-backend": {
+        "version": "1.16.0-2build1",
+        "sha256": "a49f5e49b15146f6b2217cb3b6e6d62c503b02a7b271295e6d569d483ccdf687"
+      },
+      "python3-cryptography": {
+        "version": "41.0.7-4ubuntu0.4",
+        "sha256": "8fa33b608a16df054bf26ea3a653b1d512ab745d01e56fa938673ebc8c727060"
+      },
+      "python3-dbus": {
+        "version": "1.3.2-5build3",
+        "sha256": "45c94c9c4eda925a285dff3c1da01bd93b1467c8a83b10d764398ea8a8306419"
+      },
+      "python3-gi": {
+        "version": "3.48.2-1",
+        "sha256": "2a69ad9d8ab3b5801725480986b9abbf83bd4a06c38450fe143f6689d19d4bd8"
+      },
+      "python3-markupsafe": {
+        "version": "2.1.5-1build2",
+        "sha256": "5fd479735e81694be2881d4bd77b0b72e83adb1cb9fbfb1895274ac70ab230f4"
+      },
+      "python3-minimal": {
+        "version": "3.12.3-0ubuntu2.1",
+        "sha256": "9ba5dd55cdcf6121c147dc5cb87403169b5933e3a56da0de57774f2ce819cf06"
+      },
+      "python3-pyrsistent": {
+        "version": "0.20.0-1build2",
+        "sha256": "feb780a8c0bad95c496f1bb7fa8e140cfb6fdd7ed1a75881a03878cc89425dfc"
+      },
+      "python3-venv": {
+        "version": "3.12.3-0ubuntu2.1",
+        "sha256": "16d50387b7656796b79e2c059d06774dfe9fe3f42808d8d50b332ceb780f508a"
+      },
+      "python3-yaml": {
+        "version": "6.0.1-2build2",
+        "sha256": "315e59500af855f23ee4e95525b99009bd798c4d2658af8eb4b2d66a8a91ec23"
+      },
+      "python3.12": {
+        "version": "3.12.3-1ubuntu0.18",
+        "sha256": "c5e74c035c59dfd74179f2a3490b34095728e1f5eac43c09adf50f6e5e3f2d4b"
+      },
+      "python3.12-minimal": {
+        "version": "3.12.3-1ubuntu0.18",
+        "sha256": "b39f263f2d9e91a82b118b24d3ff16ddd4d1739b9c885972d52ca01185c21d2d"
+      },
+      "python3.12-venv": {
+        "version": "3.12.3-1ubuntu0.18",
+        "sha256": "252099298ac464b0083303796cecd34e9e37021ed3aff4f41685f59a6f6d7999"
+      },
+      "sed": {
+        "version": "4.9-2ubuntu0.24.04.1",
+        "sha256": "5406c0950df2653be3d4acaf9f169c51d30cf4a617b63423e64d2853b0d72b5c"
+      },
+      "sshpass": {
+        "version": "1.09-1",
+        "sha256": "634fa0ec915e41696c4f5e416f6a76a2dccdacbf997a67a077d33e0a00e9fa32"
+      },
+      "systemd": {
+        "version": "255.4-1ubuntu8.19",
+        "sha256": "40d77b8e62d3d2524ca1c4a9dbcfcd946c11ee730d859207d290b988952bcce7"
+      },
+      "systemd-sysv": {
+        "version": "255.4-1ubuntu8.19",
+        "sha256": "c6da1bf58ab2999ffd3d244204c85bdbc0f996e5a2fa4c2b03147d6641c5aac4"
+      },
+      "sysvinit-utils": {
+        "version": "3.08-6ubuntu3",
+        "sha256": "03cf5c9c28a5d186fb7f5214e464f831ff28177695cbb61e66083237267a047e"
+      },
+      "tar": {
+        "version": "1.35+dfsg-3ubuntu0.4",
+        "sha256": "fdf41a87936824e50c8ac11b0b22d1395aeb0754feef2dae5575b5d5a93793ec"
+      },
+      "wget": {
+        "version": "1.21.4-1ubuntu4.5",
+        "sha256": "2aa5a734b21b49ff6bd2239546b3f88275f8abb55dd8a984249e6cd0c1173a92"
+      },
+      "zlib1g": {
+        "version": "1:1.3.dfsg-3.1ubuntu2.3",
+        "sha256": "376249c8de139568221dbb242318cc8cb8f02299e3a62b7432948e1754fbddf9"
+      }
+    }
+  }
+}

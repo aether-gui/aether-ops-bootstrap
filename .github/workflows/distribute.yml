@@ -56,6 +56,8 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      id-token: write
+      attestations: write
     env:
       DIST_HOST: ${{ vars.DIST_SSH_HOST }}
       WWW_ROOT: /var/www/tools.jointpathfinding.com/aether-ops-bootstrap
@@ -299,6 +301,42 @@ jobs:
             $WWW_ROOT/tools/$BUNDLE_VERSION"
           rsync -a dist/release-site/ "$DIST_HOST:$WWW_ROOT/"
 
+      - name: Install Cosign
+        run: |
+          set -euo pipefail
+          curl -sSfL https://github.com/sigstore/cosign/releases/download/v2.4.3/cosign-linux-amd64 \
+            -o /usr/local/bin/cosign
+          chmod +x /usr/local/bin/cosign
+
+      - name: Sign artifacts with Cosign
+        env:
+          COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
+          COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for f in dist/release-site/bundles/$BUNDLE_VERSION/bundle.tar.zst \
+                   dist/release-site/bootstrap/$BUNDLE_VERSION/aether-ops-bootstrap; do
+            cosign sign-blob --yes \
+              --key env://COSIGN_PRIVATE_KEY \
+              --output-signature "${f}.sig" \
+              "$f"
+          done
+          rsync -a dist/release-site/bundles/$BUNDLE_VERSION/bundle.tar.zst.sig \
+            "$DIST_HOST:$WWW_ROOT/bundles/$BUNDLE_VERSION/"
+          rsync -a dist/release-site/bootstrap/$BUNDLE_VERSION/aether-ops-bootstrap.sig \
+            "$DIST_HOST:$WWW_ROOT/bootstrap/$BUNDLE_VERSION/"
+          echo "Signed and published bundle + bootstrap signatures"
+
+      - name: SLSA provenance attestation (bundle)
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: dist/release-site/bundles/${{ env.BUNDLE_VERSION }}/bundle.tar.zst
+
+      - name: SLSA provenance attestation (bootstrap)
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: dist/release-site/bootstrap/${{ env.BUNDLE_VERSION }}/aether-ops-bootstrap
+
       - name: Verify published artifacts
         run: |
           set -euo pipefail
@@ -323,6 +361,76 @@ jobs:
             exit 1
           fi
           VERIFY
+
+      - name: Update site releases.json
+        run: |
+          set -euo pipefail
+          SITE_ROOT=/var/www/tools.jointpathfinding.com/aether-ops
+          BUNDLE_SHA=$(awk '{print $1}' dist/release-site/bundles/$BUNDLE_VERSION/bundle.tar.zst.sha256)
+          BUNDLE_SIZE=$(ssh "$DIST_HOST" "du -h $WWW_ROOT/bundles/$BUNDLE_VERSION/bundle.tar.zst" | awk '{print $1}')
+
+          CHANNEL_ARG="release"
+          if [[ "$BUNDLE_VERSION" == *.dev ]]; then
+            CHANNEL_ARG="dev"
+          fi
+
+          # Extract component versions from the bundle spec
+          RKE2=$(awk '/^rke2:/{f=1} f && /version:/{print $2; exit}' specs/bundle.yaml | tr -d '"')
+          HELM=$(awk '/^helm:/{f=1} f && /version:/{print $2; exit}' specs/bundle.yaml | tr -d '"')
+          SDCORE=$(awk '/name: sdcore-helm-charts/{f=1} f && /ref:/{print $2; exit}' specs/bundle.yaml | tr -d '"')
+          AETHER_OPS=$(awk '/^aether_ops:/{f=1} f && /version:/{print $2; exit}' specs/bundle.yaml | tr -d '"')
+          NF_COUNT=$(tar --use-compress-program=zstd -tf dist/bundle.tar.zst 2>/dev/null | grep -c '^images/' || echo "0")
+
+          COMP_ARGS=()
+          [ -n "$RKE2" ]        && COMP_ARGS+=(--component "rke2=$RKE2")
+          [ -n "$HELM" ]        && COMP_ARGS+=(--component "helm=$HELM")
+          [ -n "$SDCORE" ]      && COMP_ARGS+=(--component "sdcore_charts=$SDCORE")
+          [ -n "$AETHER_OPS" ]  && COMP_ARGS+=(--component "aether_ops=$AETHER_OPS")
+          if [ "${NF_COUNT:-0}" -gt 0 ]; then
+            COMP_ARGS+=(--component "nf_images=$NF_COUNT (registry releases)")
+          fi
+
+          # Generate changelog from git history since last tag
+          CHANGE_ARGS=()
+          PREV_TAG=$(git tag --sort=-creatordate | head -1 2>/dev/null || echo "")
+          if [ -n "$PREV_TAG" ]; then
+            while IFS= read -r msg; do
+              [ -n "$msg" ] && CHANGE_ARGS+=(--change "$msg")
+            done < <(git log --format='%s' "${PREV_TAG}..HEAD" --no-merges 2>/dev/null | head -10)
+          fi
+          if [ ${#CHANGE_ARGS[@]} -eq 0 ]; then
+            CHANGE_ARGS=(--change "Bundle release $BUNDLE_VERSION")
+          fi
+
+          # Supply chain artifacts (published by the render step above)
+          SC_ARGS=()
+          BD="downloads/bundles/${BUNDLE_VERSION}"
+          BT="downloads/bootstrap/${BUNDLE_VERSION}"
+          SC_ARGS+=(--supply-chain "SBOM (SPDX)=${BD}/bundle.spdx.json")
+          SC_ARGS+=(--supply-chain "Grype Scan=${BD}/bundle.grype.txt")
+          SC_ARGS+=(--supply-chain "Image SBOMs=${BD}/image-sboms.tar.gz")
+          SC_ARGS+=(--supply-chain "Image Scans=${BD}/image-grypes.tar.gz")
+          SC_ARGS+=(--supply-chain "OpenVEX=${BD}/openvex.json")
+          SC_ARGS+=(--supply-chain "Bootstrap SBOM=${BT}/aether-ops-bootstrap.spdx.json")
+          SC_ARGS+=(--supply-chain "Bootstrap Scan=${BT}/aether-ops-bootstrap.grype.txt")
+          SC_ARGS+=(--supply-chain "Bundle Signature=${BD}/bundle.tar.zst.sig")
+          SC_ARGS+=(--supply-chain "Bootstrap Signature=${BT}/aether-ops-bootstrap.sig")
+
+          python3 site/update-releases.py \
+            --dist-host "$DIST_HOST" \
+            --site-root "$SITE_ROOT" \
+            --type bundle \
+            --version "$BUNDLE_VERSION" \
+            --channel "$CHANNEL_ARG" \
+            --sha256 "$BUNDLE_SHA" \
+            --size "${BUNDLE_SIZE}B" \
+            --filename "bundle.tar.zst" \
+            --download "downloads/bundles/${BUNDLE_VERSION}/bundle.tar.zst" \
+            --checksum "downloads/bundles/${BUNDLE_VERSION}/bundle.tar.zst.sha256" \
+            "${COMP_ARGS[@]}" \
+            "${CHANGE_ARGS[@]}" \
+            "${SC_ARGS[@]}" \
+            --latest
 
       - name: Prune retired release artifact directories
         run: |
