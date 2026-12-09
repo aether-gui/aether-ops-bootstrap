@@ -44,7 +44,7 @@ aether_ops:
 
 onramp:
   repo: https://github.com/opennetworkinglab/aether-onramp.git
-  ref: 3277f89486822593b27df1dbe78570df1accc7a7
+  ref: 9a12f6259db0047759d8f025e9cbb4bd55344457
   recurse_submodules: false
   debs_exclude:
     - linux-realtime

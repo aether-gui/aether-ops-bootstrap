@@ -35,6 +35,8 @@ jobs:
     runs-on: [self-hosted, bundle-dist]
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     env:
       DIST_HOST: ${{ vars.DIST_SSH_HOST }}
       WWW_ROOT: /var/www/tools.jointpathfinding.com/aether-ops-bootstrap
@@ -95,6 +97,89 @@ jobs:
           rsync -a dist/bundle.tar.zst dist/bundle.tar.zst.sha256 \
             "$DIST_HOST:$WWW_ROOT/bundles/$BUNDLE_VERSION/"
           echo "Published dev bundle $BUNDLE_VERSION to dist site."
+
+      - name: Install Cosign
+        run: |
+          set -euo pipefail
+          curl -sSfL https://github.com/sigstore/cosign/releases/download/v2.4.3/cosign-linux-amd64 \
+            -o /usr/local/bin/cosign
+          chmod +x /usr/local/bin/cosign
+
+      - name: Sign dev artifacts with Cosign
+        env:
+          COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
+          COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for f in dist/bundle.tar.zst dist/aether-ops-bootstrap; do
+            cosign sign-blob --yes \
+              --key env://COSIGN_PRIVATE_KEY \
+              --output-signature "${f}.sig" \
+              "$f"
+          done
+          rsync -a dist/bundle.tar.zst.sig "$DIST_HOST:$WWW_ROOT/bundles/$BUNDLE_VERSION/"
+          rsync -a dist/aether-ops-bootstrap.sig "$DIST_HOST:$WWW_ROOT/bootstrap/$BUNDLE_VERSION/"
+
+      - name: SLSA provenance attestation (bundle)
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: dist/bundle.tar.zst
+
+      - name: Update site releases.json
+        run: |
+          set -euo pipefail
+          SITE_ROOT=/var/www/tools.jointpathfinding.com/aether-ops
+          BUNDLE_SHA=$(awk '{print $1}' dist/bundle.tar.zst.sha256)
+          BUNDLE_SIZE=$(du -h dist/bundle.tar.zst | awk '{print $1}')
+
+          # Extract component versions from the dev spec
+          SPEC=specs/bundle-dev.yaml
+          RKE2=$(awk '/^rke2:/{f=1} f && /version:/{print $2; exit}' "$SPEC" | tr -d '"')
+          HELM=$(awk '/^helm:/{f=1} f && /version:/{print $2; exit}' "$SPEC" | tr -d '"')
+          SDCORE=$(awk '/name: sdcore-helm-charts/{f=1} f && /ref:/{print $2; exit}' "$SPEC" | tr -d '"')
+          NF_COUNT=$(tar --use-compress-program=zstd -tf dist/bundle.tar.zst 2>/dev/null | grep -c '^images/' || echo "0")
+          BUILD_REF="${{ inputs.build_ref || 'main' }}"
+
+          COMP_ARGS=()
+          [ -n "$RKE2" ]   && COMP_ARGS+=(--component "rke2=$RKE2")
+          [ -n "$HELM" ]   && COMP_ARGS+=(--component "helm=$HELM")
+          [ -n "$SDCORE" ] && COMP_ARGS+=(--component "sdcore_charts=$SDCORE")
+          if [ "${NF_COUNT:-0}" -gt 0 ]; then
+            COMP_ARGS+=(--component "nf_images=${NF_COUNT} (built from source, ${BUILD_REF})")
+          fi
+
+          CHANGE_ARGS=()
+          PREV_TAG=$(git tag --sort=-creatordate | head -1 2>/dev/null || echo "")
+          if [ -n "$PREV_TAG" ]; then
+            while IFS= read -r msg; do
+              [ -n "$msg" ] && CHANGE_ARGS+=(--change "$msg")
+            done < <(git log --format='%s' "${PREV_TAG}..HEAD" --no-merges 2>/dev/null | head -10)
+          fi
+          if [ ${#CHANGE_ARGS[@]} -eq 0 ]; then
+            CHANGE_ARGS=(--change "Dev bundle built from source (${BUILD_REF})")
+          fi
+
+          SC_ARGS=()
+          BD="downloads/bundles/${BUNDLE_VERSION}"
+          BT="downloads/bootstrap/${BUNDLE_VERSION}"
+          SC_ARGS+=(--supply-chain "Bundle Signature=${BD}/bundle.tar.zst.sig")
+          SC_ARGS+=(--supply-chain "Bootstrap Signature=${BT}/aether-ops-bootstrap.sig")
+
+          python3 site/update-releases.py \
+            --dist-host "$DIST_HOST" \
+            --site-root "$SITE_ROOT" \
+            --type bundle \
+            --version "$BUNDLE_VERSION" \
+            --channel dev \
+            --sha256 "$BUNDLE_SHA" \
+            --size "${BUNDLE_SIZE}B" \
+            --filename "bundle.tar.zst" \
+            --download "downloads/bundles/${BUNDLE_VERSION}/bundle.tar.zst" \
+            --checksum "downloads/bundles/${BUNDLE_VERSION}/bundle.tar.zst.sha256" \
+            "${COMP_ARGS[@]}" \
+            "${CHANGE_ARGS[@]}" \
+            "${SC_ARGS[@]}" \
+            --latest
 
       - name: Trigger ISO build
         if: inputs.trigger_iso
