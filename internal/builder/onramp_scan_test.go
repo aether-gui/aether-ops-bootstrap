@@ -208,19 +208,19 @@ func TestScanOnrampDependenciesRequirementsOutsideRepo(t *testing.T) {
 
 func TestResolveJinjaDefault(t *testing.T) {
 	tests := []struct {
-		input   string
-		want    string
-		wantOK  bool
+		input  string
+		want   string
+		wantOK bool
 	}{
 		{"{{ foo | default('bar') }}", "bar", true},
 		{`{{ foo | default("baz") }}`, "baz", true},
 		{"{{ (x.y | default({})).z | default('fallback') }}", "fallback", true},
-		{"{{ runtime_pkg }}", "", false},                        // no default filter
-		{"{{ foo | default([]) }}", "", false},                  // non-string default
-		{"{{ foo | default(bar) }}", "", false},                 // variable default
-		{"  {{ foo | default('trimmed') }}  ", "trimmed", true},                                                          // whitespace
-		{"{{ (ocudu.dpdk | default({})).rt_kernel_pkg | default('linux-realtime', true) }}", "linux-realtime", true},   // boolean 2nd arg
-		{"{{ foo | default('bar', false) }}", "bar", true},                                                            // boolean 2nd arg false
+		{"{{ runtime_pkg }}", "", false},                                                                             // no default filter
+		{"{{ foo | default([]) }}", "", false},                                                                       // non-string default
+		{"{{ foo | default(bar) }}", "", false},                                                                      // variable default
+		{"  {{ foo | default('trimmed') }}  ", "trimmed", true},                                                      // whitespace
+		{"{{ (ocudu.dpdk | default({})).rt_kernel_pkg | default('linux-realtime', true) }}", "linux-realtime", true}, // boolean 2nd arg
+		{"{{ foo | default('bar', false) }}", "bar", true},                                                           // boolean 2nd arg false
 	}
 	for _, tt := range tests {
 		got, ok := resolveJinjaDefault(tt.input)

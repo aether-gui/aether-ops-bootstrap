@@ -23,13 +23,13 @@ import (
 )
 
 const (
-	helmBin   = "/usr/local/bin/helm"
+	helmBin    = "/usr/local/bin/helm"
 	kubectlBin = "/var/lib/rancher/rke2/bin/kubectl"
 	kubeconfig = "/etc/rancher/rke2/rke2.yaml"
 
 	namespace = "aether-5gc"
 
-	mongoChartName  = "mongodb-kubernetes"
+	mongoChartName   = "mongodb-kubernetes"
 	strimziChartName = "strimzi-kafka-operator"
 
 	lppManifestRel = "templates/operators/local-path-storage.yaml"
