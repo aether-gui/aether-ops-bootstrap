@@ -299,7 +299,7 @@ jobs:
             $WWW_ROOT/bootstrap/$BUNDLE_VERSION \
             $WWW_ROOT/bundles/$BUNDLE_VERSION \
             $WWW_ROOT/tools/$BUNDLE_VERSION"
-          rsync -a dist/release-site/ "$DIST_HOST:$WWW_ROOT/"
+          rsync -rlp dist/release-site/ "$DIST_HOST:$WWW_ROOT/"
 
       - name: Install Cosign
         run: |
