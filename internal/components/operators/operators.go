@@ -161,6 +161,18 @@ func applyLocalPathProvisioner(ctx context.Context, manifestPath string) error {
 		return fmt.Errorf("patching StorageClass as default: %w\n%s", err, out)
 	}
 
+	// Stage the manifest where the OnRamp ansible role expects it for
+	// idempotent re-runs in airgap mode.
+	const stagedPath = "/var/lib/aether-ops/local-path-storage.yaml"
+	src, err := os.ReadFile(manifestPath)
+	if err != nil {
+		return fmt.Errorf("reading LPP manifest for staging: %w", err)
+	}
+	if err := os.WriteFile(stagedPath, src, 0644); err != nil {
+		return fmt.Errorf("staging LPP manifest at %s: %w", stagedPath, err)
+	}
+	log.Printf("  staged manifest at %s", stagedPath)
+
 	return nil
 }
 
