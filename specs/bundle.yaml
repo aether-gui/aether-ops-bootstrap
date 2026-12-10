@@ -82,7 +82,7 @@ aether_ops:
 # `airgapped.enabled: true` so `apt: update_cache` calls are gated off.
 onramp:
   repo: https://github.com/opennetworkinglab/aether-onramp.git
-  ref: 9a12f6259db0047759d8f025e9cbb4bd55344457
+  ref: fe0c5d4a86c7eece16e44b510727a91862df6705
   recurse_submodules: false
   # Packages discovered by the scanner but pre-installed on the target
   # (e.g. the RT kernel is part of the OCUDU ISO profile). Bundling
@@ -122,7 +122,7 @@ onramp:
 helm_charts:
   - name: sdcore-helm-charts
     repo: https://github.com/omec-project/sdcore-helm-charts.git
-    ref: v6.1.2
+    ref: v6.1.7
   # Operator charts required by sdcore v6.x. The onramp installs them
   # from these bundled copies in airgap mode (opennetworkinglab/aether-onramp#277).
   - name: mongodb-kubernetes
