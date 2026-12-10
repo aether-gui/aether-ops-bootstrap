@@ -299,7 +299,7 @@ jobs:
             $WWW_ROOT/bootstrap/$BUNDLE_VERSION \
             $WWW_ROOT/bundles/$BUNDLE_VERSION \
             $WWW_ROOT/tools/$BUNDLE_VERSION"
-          rsync -rlp dist/release-site/ "$DIST_HOST:$WWW_ROOT/"
+          rsync -rl dist/release-site/ "$DIST_HOST:$WWW_ROOT/"
 
       - name: Install Cosign
         run: |
@@ -321,9 +321,9 @@ jobs:
               --output-signature "${f}.sig" \
               "$f"
           done
-          rsync -a dist/release-site/bundles/$BUNDLE_VERSION/bundle.tar.zst.sig \
+          rsync -rl dist/release-site/bundles/$BUNDLE_VERSION/bundle.tar.zst.sig \
             "$DIST_HOST:$WWW_ROOT/bundles/$BUNDLE_VERSION/"
-          rsync -a dist/release-site/bootstrap/$BUNDLE_VERSION/aether-ops-bootstrap.sig \
+          rsync -rl dist/release-site/bootstrap/$BUNDLE_VERSION/aether-ops-bootstrap.sig \
             "$DIST_HOST:$WWW_ROOT/bootstrap/$BUNDLE_VERSION/"
           echo "Signed and published bundle + bootstrap signatures"
 
