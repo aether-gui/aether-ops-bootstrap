@@ -165,16 +165,16 @@ jobs:
       - name: Install Syft
         run: |
           set -euo pipefail
-          # Idempotent: install.sh -b writes the binary into
-          # /usr/local/bin and overwrites any prior version.
+          mkdir -p "$HOME/.local/bin"
           curl -sSfL https://raw.githubusercontent.com/anchore/syft/main/install.sh \
-            | sudo sh -s -- -b /usr/local/bin
+            | sh -s -- -b "$HOME/.local/bin"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - name: Install Grype
         run: |
           set -euo pipefail
           curl -sSfL https://raw.githubusercontent.com/anchore/grype/main/install.sh \
-            | sudo sh -s -- -b /usr/local/bin
+            | sh -s -- -b "$HOME/.local/bin"
 
       - name: Generate SBOMs (launcher + bundle)
         env:
@@ -304,9 +304,9 @@ jobs:
       - name: Install Cosign
         run: |
           set -euo pipefail
-          sudo curl -sSfL https://github.com/sigstore/cosign/releases/download/v2.4.3/cosign-linux-amd64 \
-            -o /usr/local/bin/cosign
-          sudo chmod +x /usr/local/bin/cosign
+          curl -sSfL https://github.com/sigstore/cosign/releases/download/v2.4.3/cosign-linux-amd64 \
+            -o "$HOME/.local/bin/cosign"
+          chmod +x "$HOME/.local/bin/cosign"
 
       - name: Sign artifacts with Cosign
         env:
