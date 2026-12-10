@@ -85,14 +85,14 @@ func runSystemctl(ctx context.Context, args ...string) error {
 // MockManager records calls for testing. Each method appends to Calls
 // and returns the error configured in the corresponding Err field.
 type MockManager struct {
-	Calls            []MockCall
-	DaemonReloadErr  error
-	StartErr         error
-	StartNoBlockErr  error
-	StopErr          error
-	EnableErr        error
-	StatusErr        error
-	StatusResult     UnitStatus
+	Calls           []MockCall
+	DaemonReloadErr error
+	StartErr        error
+	StartNoBlockErr error
+	StopErr         error
+	EnableErr       error
+	StatusErr       error
+	StatusResult    UnitStatus
 }
 
 // MockCall records a single method invocation on MockManager.

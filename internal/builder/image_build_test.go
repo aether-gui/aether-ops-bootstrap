@@ -166,7 +166,7 @@ func TestResolveGitSHA(t *testing.T) {
 
 	// Verify it is valid hex.
 	for _, c := range sha {
-		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')) {
+		if (c < '0' || c > '9') && (c < 'a' || c > 'f') {
 			t.Fatalf("SHA contains non-hex char %q in %q", string(c), sha)
 		}
 	}

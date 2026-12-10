@@ -23,13 +23,13 @@ import (
 )
 
 const (
-	helmBin   = "/usr/local/bin/helm"
+	helmBin    = "/usr/local/bin/helm"
 	kubectlBin = "/var/lib/rancher/rke2/bin/kubectl"
 	kubeconfig = "/etc/rancher/rke2/rke2.yaml"
 
 	namespace = "aether-5gc"
 
-	mongoChartName  = "mongodb-kubernetes"
+	mongoChartName   = "mongodb-kubernetes"
 	strimziChartName = "strimzi-kafka-operator"
 
 	lppManifestRel = "templates/operators/local-path-storage.yaml"
@@ -135,8 +135,24 @@ func (c *Component) Apply(ctx context.Context, plan components.Plan) error {
 }
 
 func applyLocalPathProvisioner(ctx context.Context, manifestPath string) error {
+	// Stage the manifest unconditionally so the OnRamp ansible role can
+	// find it on idempotent re-runs in airgap mode, even when the
+	// StorageClass already exists.
+	const stagedPath = "/var/lib/aether-ops/local-path-storage.yaml"
+	if err := os.MkdirAll(filepath.Dir(stagedPath), 0755); err != nil {
+		return fmt.Errorf("creating staging directory: %w", err)
+	}
+	src, err := os.ReadFile(manifestPath)
+	if err != nil {
+		return fmt.Errorf("reading LPP manifest for staging: %w", err)
+	}
+	if err := os.WriteFile(stagedPath, src, 0644); err != nil {
+		return fmt.Errorf("staging LPP manifest at %s: %w", stagedPath, err)
+	}
+	log.Printf("  staged manifest at %s", stagedPath)
+
 	if hasDefaultStorageClass(ctx) {
-		log.Printf("  default StorageClass already exists; skipping local-path-provisioner")
+		log.Printf("  default StorageClass already exists; skipping local-path-provisioner apply")
 		return nil
 	}
 

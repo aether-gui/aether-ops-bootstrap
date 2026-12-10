@@ -8,6 +8,7 @@ import (
 	"github.com/aether-gui/aether-ops-bootstrap/internal/components/dockerimages"
 	"github.com/aether-gui/aether-ops-bootstrap/internal/components/helm"
 	"github.com/aether-gui/aether-ops-bootstrap/internal/components/onramp"
+	"github.com/aether-gui/aether-ops-bootstrap/internal/components/operators"
 	"github.com/aether-gui/aether-ops-bootstrap/internal/components/rke2"
 	"github.com/aether-gui/aether-ops-bootstrap/internal/components/serviceaccount"
 	"github.com/aether-gui/aether-ops-bootstrap/internal/components/ssh"
@@ -45,6 +46,11 @@ func BuildRegistry(extractDir string, manifest *bundle.Manifest, suite string) *
 	// without a Docker daemon (Kubernetes-only nodes).
 	r.Register(dockerimages.New(extractDir, manifest))
 	r.Register(helm.New(extractDir, manifest))
+	// operators installs local-path-provisioner, MongoDB and Strimzi
+	// operators from bundled charts. Runs after rke2+helm (needs a
+	// running cluster and the helm binary) and before onramp/aetherops
+	// (the ansible roles expect the StorageClass and operators to exist).
+	r.Register(operators.New(extractDir, manifest))
 	// onramp extracts the bundled Ansible toolchain and helm charts so
 	// the aether-ops daemon has its content in place before it starts.
 	r.Register(onramp.New(extractDir, manifest))
