@@ -161,8 +161,8 @@ images:
     # role vars (ocudu.docker.container.gnb_image / ue_image) or
     # role defaults (ocudu.docker.preflight.probe_image), so these
     # are listed explicitly until that scanner exists.
-    - docker.io/aetherproject/ocudu:rel-1.0.0
-    - docker.io/aetherproject/srsran-ue:rel-1.0.0
+    - docker.io/aetherproject/ocudu:rel-1.1.0
+    - docker.io/aetherproject/srsran-ue:rel-1.1.0
     # Preflight probe used by ocudu/roles/gNB and uEsimulator to
     # verify Docker can see N CPUs before starting workloads.
     - ghcr.io/omec-project/pod-init:rel-1.2.3
