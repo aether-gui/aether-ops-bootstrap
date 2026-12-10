@@ -44,7 +44,7 @@ aether_ops:
 
 onramp:
   repo: https://github.com/opennetworkinglab/aether-onramp.git
-  ref: 9a12f6259db0047759d8f025e9cbb4bd55344457
+  ref: fe0c5d4a86c7eece16e44b510727a91862df6705
   recurse_submodules: false
   debs_exclude:
     - linux-realtime
@@ -52,7 +52,7 @@ onramp:
 helm_charts:
   - name: sdcore-helm-charts
     repo: https://github.com/omec-project/sdcore-helm-charts.git
-    ref: v6.1.2
+    ref: v6.1.7
   - name: mongodb-kubernetes
     repo: https://github.com/mongodb/mongodb-kubernetes.git
     ref: "1.15.0"
