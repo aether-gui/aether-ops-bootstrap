@@ -41,8 +41,8 @@ rke2:
 helm: {}
 
 aether_ops:
-  version: "v1.0.7"
-  source: ./artifacts/aether-ops_1.0.7_linux_amd64.tar.gz
+  version: "v1.0.8"
+  source: ./artifacts/aether-ops_1.0.8_linux_amd64.tar.gz
 
 onramp:
   recurse_submodules: false

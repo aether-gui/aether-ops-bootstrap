@@ -65,11 +65,11 @@ rke2:
 helm: {}
 
 aether_ops:
-  version: "v1.0.7"
+  version: "v1.0.8"
   # Local release archive. The aether-gui/aether-ops repo is private, so
   # the unauthenticated release download mode (version only) cannot
   # fetch it. The archive's versions.json supplies the OnRamp pin.
-  source: ./artifacts/aether-ops_1.0.7_linux_amd64.tar.gz
+  source: ./artifacts/aether-ops_1.0.8_linux_amd64.tar.gz
   # ref: "main"           # build from source at this git ref (mutually exclusive with source)
   # repo: aether-gui/aether-ops
   # frontend_ref: ""      # override frontend submodule (source build only)
