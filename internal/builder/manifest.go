@@ -21,6 +21,7 @@ type ManifestInputs struct {
 	Onramp           *bundle.OnrampEntry
 	HelmCharts       []bundle.HelmChartsEntry
 	Images           *bundle.ImagesEntry
+	Pins             []bundle.PinRecord
 }
 
 // BuildManifest constructs a manifest from the spec and the builder's
@@ -71,6 +72,9 @@ func BuildManifest(spec *bundle.Spec, gitSHA string, in ManifestInputs) *bundle.
 	}
 	if in.Images != nil && len(in.Images.Images) > 0 {
 		m.Components.Images = in.Images
+	}
+	if len(in.Pins) > 0 {
+		m.Pins = in.Pins
 	}
 
 	return m

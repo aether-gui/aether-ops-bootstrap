@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -259,5 +260,152 @@ func writeOnrampScanTestFile(t *testing.T, path, contents string) {
 	}
 	if err := os.WriteFile(path, []byte(contents), 0o644); err != nil {
 		t.Fatalf("WriteFile(%s): %v", path, err)
+	}
+}
+
+func writeTree(t *testing.T, files map[string]string) string {
+	t.Helper()
+	root := t.TempDir()
+	for name, content := range files {
+		p := filepath.Join(root, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return root
+}
+
+// onrampImageTree mirrors the image-bearing files of OnRamp 9a015eb.
+var onrampImageTree = map[string]string{
+	"deps/common/roles/preflight/defaults/main.yml": `preflight_min_cpus: 4
+preflight_probe_image: "ghcr.io/omec-project/pod-init:rel-1.3.2"
+preflight_probe_image_purge: true
+`,
+	"deps/ocudu/roles/gNB/defaults/main.yml": `ocudu:
+  docker:
+    container:
+      gnb_image: aetherproject/ocudu:rel-1.1.0
+    preflight:
+      probe_image: "ghcr.io/omec-project/pod-init:rel-1.3.2"
+      purge_probe_image: true
+`,
+	"deps/ocudu/roles/uEsimulator/defaults/main.yml": `ocudu:
+  docker:
+    container:
+      ue_image: aetherproject/srsran-ue:rel-1.1.0
+`,
+	"deps/gnbsim/roles/docker/defaults/main.yml": `gnbsim:
+  docker:
+    container:
+      image: ghcr.io/omec-project/5gc-gnbsim:rel-2.3.3
+`,
+	"deps/oai/roles/gNb/defaults/main.yml": `oai:
+  docker:
+    container:
+      gnb_image: oaisoftwarealliance/oai-gnb:2026.w10
+`,
+	"vars/main.yml": `gnbsim:
+  docker:
+    container:
+      image: ghcr.io/omec-project/5gc-gnbsim:rel-2.3.3
+core:
+  helm:
+    chart_ref: oci://ghcr.io/omec-project/sd-core
+`,
+	"vars/main-ocudu.yml": `ocudu:
+  docker:
+    container:
+      gnb_image: aetherproject/ocudu:rel-1.2.0
+      ue_image: aetherproject/srsran-ue:rel-1.1.0
+`,
+	"vars/main-oai.yml": `oai:
+  docker:
+    container:
+      gnb_image: oaisoftwarealliance/oai-gnb:2026.w10
+`,
+}
+
+func TestScanOnrampImages(t *testing.T) {
+	root := writeTree(t, onrampImageTree)
+	scan, err := ScanOnrampImages(root, []string{"common", "ocudu", "gnbsim"})
+	if err != nil {
+		t.Fatalf("ScanOnrampImages: %v", err)
+	}
+	want := []string{
+		"docker.io/aetherproject/ocudu:rel-1.1.0",
+		"docker.io/aetherproject/ocudu:rel-1.2.0", // blueprint override is bundled too
+		"docker.io/aetherproject/srsran-ue:rel-1.1.0",
+		"ghcr.io/omec-project/5gc-gnbsim:rel-2.3.3",
+		"ghcr.io/omec-project/pod-init:rel-1.3.2",
+	}
+	if strings.Join(scan.Images, "\n") != strings.Join(want, "\n") {
+		t.Errorf("images =\n%s\nwant\n%s", strings.Join(scan.Images, "\n"), strings.Join(want, "\n"))
+	}
+	if len(scan.Unresolved) != 0 {
+		t.Errorf("unresolved = %v", scan.Unresolved)
+	}
+	src := scan.Sources["ghcr.io/omec-project/pod-init:rel-1.3.2"]
+	wantSrc := []string{
+		"deps/common/roles/preflight/defaults/main.yml preflight_probe_image",
+		"deps/ocudu/roles/gNB/defaults/main.yml ocudu.docker.preflight.probe_image",
+	}
+	if strings.Join(src, "|") != strings.Join(wantSrc, "|") {
+		t.Errorf("pod-init sources = %v", src)
+	}
+	for _, img := range scan.Images {
+		if strings.Contains(img, "oai") {
+			t.Errorf("unselected component image %s was scanned", img)
+		}
+	}
+}
+
+func TestScanOnrampImagesUnknownComponent(t *testing.T) {
+	root := writeTree(t, onrampImageTree)
+	_, err := ScanOnrampImages(root, []string{"ocudu", "srsran"})
+	if err == nil || !strings.Contains(err.Error(), "deps/srsran") {
+		t.Fatalf("expected missing component error, got %v", err)
+	}
+}
+
+func TestScanOnrampImagesUnresolved(t *testing.T) {
+	root := writeTree(t, map[string]string{
+		"deps/x/roles/r/defaults/main.yml": `x:
+  image: "{{ registry }}/x:1"
+  fallback_image: "{{ x_image | default('ghcr.io/example/x:2') }}"
+  latest_image: ghcr.io/example/untagged
+`,
+	})
+	scan, err := ScanOnrampImages(root, []string{"x"})
+	if err != nil {
+		t.Fatalf("ScanOnrampImages: %v", err)
+	}
+	if strings.Join(scan.Images, ",") != "ghcr.io/example/x:2" {
+		t.Errorf("images = %v", scan.Images)
+	}
+	if len(scan.Unresolved) != 2 {
+		t.Fatalf("unresolved = %v", scan.Unresolved)
+	}
+	joined := strings.Join(scan.Unresolved, "\n")
+	if !strings.Contains(joined, "templated") || !strings.Contains(joined, "untagged") {
+		t.Errorf("unresolved = %v", scan.Unresolved)
+	}
+}
+
+func TestQualifyImageRef(t *testing.T) {
+	cases := map[string]string{
+		"busybox:1.37":                        "docker.io/library/busybox:1.37",
+		"aetherproject/ocudu:rel-1.1.0":       "docker.io/aetherproject/ocudu:rel-1.1.0",
+		"ghcr.io/omec-project/pod-init:rel-1": "ghcr.io/omec-project/pod-init:rel-1",
+		"localhost/x:1":                       "localhost/x:1",
+		"registry.local:5000/x:1":             "registry.local:5000/x:1",
+		"docker.io/aetherproject/ocudu:rel-1": "docker.io/aetherproject/ocudu:rel-1",
+	}
+	for in, want := range cases {
+		if got := qualifyImageRef(in); got != want {
+			t.Errorf("qualifyImageRef(%q) = %q, want %q", in, got, want)
+		}
 	}
 }

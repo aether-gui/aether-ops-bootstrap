@@ -51,8 +51,30 @@ func TestParseSpec(t *testing.T) {
 	if s.RKE2 == nil {
 		t.Fatal("RKE2 is nil")
 	}
-	if s.RKE2.Version != "v1.36.4+rke2r1" {
-		t.Errorf("RKE2.Version = %q, want %q", s.RKE2.Version, "v1.36.4+rke2r1")
+	// Inherited from OnRamp at build time; the canonical spec must not
+	// re-pin it.
+	if s.RKE2.Version != "" {
+		t.Errorf("RKE2.Version = %q, want empty (inherited from OnRamp)", s.RKE2.Version)
+	}
+	if s.Helm == nil || s.Helm.Version != "" {
+		t.Errorf("Helm = %+v, want present with inherited (empty) version", s.Helm)
+	}
+	if s.Onramp == nil || s.Onramp.Ref != "" || s.Onramp.Repo != "" {
+		t.Errorf("Onramp = %+v, want repo/ref inherited from aether-ops", s.Onramp)
+	}
+	for _, hc := range s.HelmCharts {
+		if hc.RefFrom == nil {
+			t.Errorf("helm_charts[%s] has no ref_from", hc.Name)
+		}
+		if hc.Ref != "" && hc.OverrideReason == "" {
+			t.Errorf("helm_charts[%s] pins %q without override_reason", hc.Name, hc.Ref)
+		}
+	}
+	if s.Images == nil || len(s.Images.OnrampComponents) == 0 {
+		t.Error("images.onramp_components should select OnRamp components")
+	}
+	if err := ValidateSpec(s); err != nil {
+		t.Errorf("canonical spec fails validation: %v", err)
 	}
 	if s.RKE2.ImageMode != ImageModeCoreVariant {
 		t.Errorf("RKE2.ImageMode = %q, want %q", s.RKE2.ImageMode, ImageModeCoreVariant)
@@ -777,5 +799,120 @@ func TestValidateSpecPropagatesPatchErrors(t *testing.T) {
 	}
 	if err := ValidateSpec(s); err == nil {
 		t.Fatal("ValidateSpec must surface invalid onramp.patches")
+	}
+}
+
+func TestValidateSpecCanonicalDevSpec(t *testing.T) {
+	s, err := ParseSpec("../../specs/bundle-dev.yaml")
+	if err != nil {
+		t.Fatalf("ParseSpec: %v", err)
+	}
+	if err := ValidateSpec(s); err != nil {
+		t.Fatalf("bundle-dev.yaml fails validation: %v", err)
+	}
+}
+
+func inheritingSpec() *Spec {
+	s := baseValidSpec()
+	s.AetherOps = &AetherOpsSpec{Version: "v1.0.7", OnrampUser: "aether"}
+	s.Onramp = &OnrampSpec{}
+	return s
+}
+
+func TestValidateSpecInheritance(t *testing.T) {
+	ref := func(file, key, format string) *OnrampValueRef {
+		return &OnrampValueRef{OnrampFile: file, Key: key, Format: format}
+	}
+	tests := []struct {
+		name    string
+		mod     func(*Spec)
+		wantErr string // empty: valid
+	}{
+		{"onramp, rke2 and helm all inherited", func(s *Spec) {
+			s.RKE2 = &RKE2Spec{ImageMode: ImageModeAllInOne}
+			s.Helm = &HelmSpec{}
+		}, ""},
+		{"rke2 version needed without onramp", func(s *Spec) {
+			s.Onramp = nil
+			s.RKE2 = &RKE2Spec{ImageMode: ImageModeAllInOne}
+		}, "rke2.version is required"},
+		{"helm version needed without onramp", func(s *Spec) {
+			s.Onramp = nil
+			s.Helm = &HelmSpec{}
+		}, "helm.version is required"},
+		{"rke2 reason without version", func(s *Spec) {
+			s.RKE2 = &RKE2Spec{ImageMode: ImageModeAllInOne, OverrideReason: "x"}
+		}, "rke2.override_reason"},
+		{"helm reason without version", func(s *Spec) {
+			s.Helm = &HelmSpec{OverrideReason: "x"}
+		}, "helm.override_reason"},
+		{"onramp reason without value", func(s *Spec) {
+			s.Onramp.OverrideReason = "x"
+		}, "onramp.override_reason"},
+		{"onramp ref required without aether_ops", func(s *Spec) {
+			s.AetherOps = nil
+			s.Onramp = &OnrampSpec{Repo: "https://example.com/onramp.git"}
+		}, "no aether_ops section"},
+		{"onramp explicit without aether_ops", func(s *Spec) {
+			s.AetherOps = nil
+			s.Onramp = &OnrampSpec{Repo: "https://example.com/onramp.git", Ref: "abc1234"}
+		}, ""},
+		{"chart ref_from valid", func(s *Spec) {
+			s.HelmCharts = []HelmChartsSpec{{Name: "c", Repo: "r", RefFrom: ref("vars/main.yml", "core.helm.chart_version", "v{value}")}}
+		}, ""},
+		{"chart ref_from needs onramp", func(s *Spec) {
+			s.Onramp = nil
+			s.HelmCharts = []HelmChartsSpec{{Name: "c", Repo: "r", RefFrom: ref("vars/main.yml", "a.b", "")}}
+		}, "requires an onramp section"},
+		{"chart ref_from file must stay inside repo", func(s *Spec) {
+			s.HelmCharts = []HelmChartsSpec{{Name: "c", Repo: "r", RefFrom: ref("../x.yml", "a", "")}}
+		}, "inside the OnRamp repo"},
+		{"chart ref_from absolute file", func(s *Spec) {
+			s.HelmCharts = []HelmChartsSpec{{Name: "c", Repo: "r", RefFrom: ref("/etc/x.yml", "a", "")}}
+		}, "inside the OnRamp repo"},
+		{"chart ref_from empty key segment", func(s *Spec) {
+			s.HelmCharts = []HelmChartsSpec{{Name: "c", Repo: "r", RefFrom: ref("vars/main.yml", "a..b", "")}}
+		}, "empty segment"},
+		{"chart ref_from format without placeholder", func(s *Spec) {
+			s.HelmCharts = []HelmChartsSpec{{Name: "c", Repo: "r", RefFrom: ref("vars/main.yml", "a", "v1")}}
+		}, "{value}"},
+		{"chart reason without ref_from", func(s *Spec) {
+			s.HelmCharts = []HelmChartsSpec{{Name: "c", Repo: "r", Ref: "v1", OverrideReason: "x"}}
+		}, "only meaningful with ref_from"},
+		{"chart reason without ref", func(s *Spec) {
+			s.HelmCharts = []HelmChartsSpec{{Name: "c", Repo: "r", RefFrom: ref("vars/main.yml", "a", ""), OverrideReason: "x"}}
+		}, "needs the overriding ref"},
+		{"onramp components valid", func(s *Spec) {
+			s.Images = &ImagesSpec{AutoExtract: true, OnrampComponents: []string{"common", "ocudu"}}
+		}, ""},
+		{"onramp components need auto_extract", func(s *Spec) {
+			s.Images = &ImagesSpec{List: []string{"a/b:1"}, OnrampComponents: []string{"ocudu"}}
+		}, "auto_extract"},
+		{"onramp components need onramp", func(s *Spec) {
+			s.Onramp = nil
+			s.Images = &ImagesSpec{AutoExtract: true, OnrampComponents: []string{"ocudu"}}
+		}, "requires an onramp section"},
+		{"onramp component must be a dir name", func(s *Spec) {
+			s.Images = &ImagesSpec{AutoExtract: true, OnrampComponents: []string{"../ocudu"}}
+		}, "directory name"},
+		{"onramp component duplicate", func(s *Spec) {
+			s.Images = &ImagesSpec{AutoExtract: true, OnrampComponents: []string{"ocudu", "ocudu"}}
+		}, "duplicate"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := inheritingSpec()
+			tt.mod(s)
+			err := ValidateSpec(s)
+			if tt.wantErr == "" {
+				if err != nil {
+					t.Fatalf("unexpected error: %v", err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+				t.Fatalf("error = %v, want containing %q", err, tt.wantErr)
+			}
+		})
 	}
 }

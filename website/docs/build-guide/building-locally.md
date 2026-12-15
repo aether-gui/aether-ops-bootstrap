@@ -72,17 +72,28 @@ Internally:
 
 This reads `bundle.yaml` and:
 
-1. Resolves `.deb` transitive dependencies from Ubuntu Packages indexes.
-2. Downloads RKE2 airgap artifacts, verifies SHA256 against the release's
+1. Acquires aether-ops (from the local file, GitHub release, or source
+   build, depending on the spec) and reads the OnRamp pin from its
+   `versions.json`.
+2. Clones aether-onramp at that ref and resolves the pins inherited from
+   it — RKE2 and Helm versions, chart refs, OnRamp container images (see
+   [pin inheritance](./bundle-yaml-reference.md#pin-inheritance)) — then
+   applies the offline patches.
+3. Downloads RKE2 airgap artifacts, verifies SHA256 against the release's
    checksum file.
-3. Downloads Helm from `get.helm.sh`, verifies SHA256.
-4. Acquires aether-ops (from the local file, GitHub release, or source
-   build, depending on the spec).
-5. Writes or verifies `bundle.lock.json` (see
+4. Downloads Helm from `get.helm.sh`, verifies SHA256.
+5. Resolves `.deb` transitive dependencies from Ubuntu Packages indexes,
+   and writes or verifies `bundle.lock.json` (see
    [lockfile](./lockfile.md)).
-6. Stages templates.
-7. Generates `manifest.json`.
+6. Stages templates, clones the Helm chart repositories, pulls images.
+7. Generates `manifest.json`, including the resolved pins.
 8. Archives everything into `tar.zst`, writes a `.sha256` sidecar.
+
+To check what a spec resolves to without downloading anything heavy:
+
+```bash
+./dist/build-bundle --spec specs/bundle.yaml --resolve-only
+```
 
 First build on a fresh clone takes several minutes (most of that is
 downloading). Subsequent builds — with the lockfile in place and the

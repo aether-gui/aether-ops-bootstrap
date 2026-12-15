@@ -1,0 +1,104 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/aether-gui/aether-ops-bootstrap/internal/builder"
+	"github.com/aether-gui/aether-ops-bootstrap/internal/bundle"
+)
+
+func TestResolveImageRefsUnionsOnrampImages(t *testing.T) {
+	spec := &bundle.ImagesSpec{
+		AutoExtract: true,
+		Extra:       []string{"docker.io/library/busybox:1.37", "ghcr.io/omec-project/pod-init:rel-1.3.2"},
+		Exclude:     []string{"docker.io/aetherproject/ueransim:rel-1.1.0"},
+	}
+	onramp := &builder.OnrampImageScan{
+		Images: []string{
+			"docker.io/aetherproject/ueransim:rel-1.1.0",
+			"ghcr.io/omec-project/pod-init:rel-1.3.2",
+		},
+		Sources: map[string][]string{
+			"docker.io/aetherproject/ueransim:rel-1.1.0": {"u.yml image"},
+			"ghcr.io/omec-project/pod-init:rel-1.3.2":    {"a.yml x_image", "b.yml y.image"},
+		},
+	}
+	refs, prov, err := resolveImageRefs(spec, nil, t.TempDir(), onramp)
+	if err != nil {
+		t.Fatalf("resolveImageRefs: %v", err)
+	}
+	pins := imagePins(refs, prov)
+
+	// The excluded OnRamp image must not appear; the image both OnRamp
+	// and images.extra name keeps OnRamp provenance; the extra-only
+	// image is recorded as a spec pin.
+	want := []bundle.PinRecord{
+		{Name: "images[docker.io/library/busybox]", Value: "docker.io/library/busybox:1.37", Origin: bundle.PinSpec, From: "images.extra"},
+		{Name: "images[ghcr.io/omec-project/pod-init]", Value: "ghcr.io/omec-project/pod-init:rel-1.3.2", Origin: bundle.PinInherited, From: "onramp a.yml x_image; b.yml y.image"},
+	}
+	if len(pins) != len(want) {
+		t.Fatalf("pins = %+v", pins)
+	}
+	for i := range want {
+		if pins[i] != want[i] {
+			t.Errorf("pins[%d] = %+v, want %+v", i, pins[i], want[i])
+		}
+	}
+	for _, r := range refs {
+		if r == "docker.io/aetherproject/ueransim:rel-1.1.0" {
+			t.Error("excluded image still in resolved refs")
+		}
+	}
+}
+
+func TestResolveImageRefsListMode(t *testing.T) {
+	spec := &bundle.ImagesSpec{List: []string{"a.io/b:1", "a.io/c:2"}, Exclude: []string{"a.io/c:2"}}
+	onramp := &builder.OnrampImageScan{Images: []string{"ghcr.io/x/y:1"}}
+	refs, prov, err := resolveImageRefs(spec, nil, t.TempDir(), onramp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pins := imagePins(refs, prov)
+	if len(pins) != 1 || pins[0].Value != "a.io/b:1" || pins[0].Origin != bundle.PinSpec || pins[0].From != "images.list" {
+		t.Errorf("pins = %+v", pins)
+	}
+}
+
+func TestResolveImageRefsChartProvenance(t *testing.T) {
+	stage := t.TempDir()
+	chartDir := filepath.Join(stage, "helm-charts", "c")
+	if err := os.MkdirAll(chartDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(chartDir, "values.yaml"), []byte("image: ghcr.io/omec-project/amf:rel-1.8.0\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	charts := []bundle.HelmChartsEntry{{Name: "c", Ref: "v6.1.8", Path: filepath.Join("helm-charts", "c")}}
+	refs, prov, err := resolveImageRefs(&bundle.ImagesSpec{AutoExtract: true}, charts, stage, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pins := imagePins(refs, prov)
+	if len(pins) != 1 || pins[0].Origin != bundle.PinInherited || pins[0].From != "helm chart c at v6.1.8" {
+		t.Errorf("pins = %+v", pins)
+	}
+}
+
+func TestImageRepo(t *testing.T) {
+	cases := map[string]string{
+		"ghcr.io/omec-project/pod-init:rel-1.3.2":        "ghcr.io/omec-project/pod-init",
+		"registry.local:5000/x:1":                        "registry.local:5000/x",
+		"registry.local:5000/x":                          "registry.local:5000/x",
+		"docker.io/library/busybox@sha256:" + hex64("a"): "docker.io/library/busybox",
+	}
+	for in, want := range cases {
+		if got := imageRepo(in); got != want {
+			t.Errorf("imageRepo(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func hex64(c string) string { return strings.Repeat(c, 64) }

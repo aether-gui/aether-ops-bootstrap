@@ -246,3 +246,27 @@ func TestInspectRequiresOutAndPath(t *testing.T) {
 		t.Error("expected error when BundlePath is empty")
 	}
 }
+
+func TestInspectTextPins(t *testing.T) {
+	m := &bundle.Manifest{
+		SchemaVersion: bundle.SchemaVersion,
+		BundleVersion: "2026.12.15.1",
+		Pins: []bundle.PinRecord{
+			{Name: "rke2.version", Value: "v1.36.4+rke2r1", Origin: bundle.PinInherited, From: "onramp vars/main.yml k8s.rke2.version"},
+			{Name: "helm_charts[mongodb-kubernetes].ref", Value: "1.15.0", Origin: bundle.PinOverride,
+				From: "onramp deps/5gc/roles/core/defaults/main.yml core.mongodb.operator.helm.chart_version", Reason: "OnRamp leaves it unpinned"},
+		},
+	}
+	path := makeBundle(t, m)
+
+	buf := &bytes.Buffer{}
+	if err := Inspect(InspectOpts{BundlePath: path, Out: buf}); err != nil {
+		t.Fatalf("Inspect: %v", err)
+	}
+	out := buf.String()
+	for _, want := range []string{"Pins", "rke2.version", "[inherited]", "onramp vars/main.yml k8s.rke2.version", "[override]", "reason: OnRamp leaves it unpinned"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output missing %q:\n%s", want, out)
+		}
+	}
+}

@@ -149,6 +149,26 @@ func renderText(w io.Writer, bundlePath string, m *bundle.Manifest, archiveHash,
 		fmt.Fprintln(w, "Patches (onramp)")
 		renderPatches(w, m.Components.Onramp.Patches)
 	}
+
+	if len(m.Pins) > 0 {
+		fmt.Fprintln(w)
+		fmt.Fprintln(w, "Pins")
+		renderPins(w, m.Pins)
+	}
+}
+
+// renderPins lists each version pin with its origin. Overrides also show
+// the inherited value they replace and the declared reason.
+func renderPins(w io.Writer, pins []bundle.PinRecord) {
+	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
+	defer tw.Flush()
+	for _, p := range pins {
+		detail := p.From
+		if p.Origin == bundle.PinOverride {
+			detail = fmt.Sprintf("%s; overrides %s; reason: %s", p.From, display(p.Inherited), p.Reason)
+		}
+		fmt.Fprintf(tw, "  %s\t%s\t[%s]\t%s\n", p.Name, display(p.Value), display(p.Origin), detail)
+	}
 }
 
 func sidecarStatus(archiveHash, sidecarHash string) string {

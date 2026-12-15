@@ -14,6 +14,9 @@ import (
 
 var validUnixUser = regexp.MustCompile(`^[a-z_][a-z0-9_-]*$`)
 
+// validOnrampComponent matches a single directory name under OnRamp's deps/.
+var validOnrampComponent = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]*$`)
+
 // DefaultRKE2Source is the base URL for RKE2 release artifacts.
 const DefaultRKE2Source = "https://github.com/rancher/rke2/releases/download"
 
@@ -94,25 +97,43 @@ type AptSourceSpec struct {
 }
 
 // RKE2Spec declares the RKE2 version and artifact configuration.
+//
+// Version is inherited from OnRamp's vars/main.yml (k8s.rke2.version)
+// when omitted. Setting a different value is an override and requires
+// OverrideReason.
 type RKE2Spec struct {
-	Version   string   `yaml:"version"`
-	Variants  []string `yaml:"variants"`
-	ImageMode string   `yaml:"image_mode,omitempty"` // "all-in-one" (default) or "core+variant"
-	Source    string   `yaml:"source,omitempty"`     // base URL, defaults to GitHub releases
+	Version        string   `yaml:"version,omitempty"`
+	OverrideReason string   `yaml:"override_reason,omitempty"`
+	Variants       []string `yaml:"variants"`
+	ImageMode      string   `yaml:"image_mode,omitempty"` // "all-in-one" (default) or "core+variant"
+	Source         string   `yaml:"source,omitempty"`     // base URL, defaults to GitHub releases
 }
 
 // HelmSpec declares the Helm version to include in the bundle.
+//
+// Version is inherited from OnRamp's vars/main.yml (k8s.helm.version)
+// when omitted; an empty mapping (`helm: {}`) bundles the inherited
+// version. Setting a different value is an override and requires
+// OverrideReason.
 type HelmSpec struct {
-	Version string `yaml:"version"`
+	Version        string `yaml:"version,omitempty"`
+	OverrideReason string `yaml:"override_reason,omitempty"`
 }
 
 // OnrampSpec declares the aether-onramp repository to bundle for airgap deployments.
 // The builder clones the repo at build time, resolves Ref to a commit SHA, and
 // stores the working tree inside the bundle. The launcher extracts it to
 // /var/lib/aether-ops/aether-onramp on install.
+//
+// Repo and Ref are inherited from the bundled aether-ops release's
+// versions.json when omitted. Setting either to a value that differs
+// from the inherited one is an override and requires OverrideReason.
+// A bundle without an aether_ops section has nothing to inherit from
+// and must set both.
 type OnrampSpec struct {
-	Repo              string      `yaml:"repo"`                         // git URL (required)
-	Ref               string      `yaml:"ref,omitempty"`                // branch, tag, or SHA; defaults to remote HEAD
+	Repo              string      `yaml:"repo,omitempty"`               // git URL; inherited from aether-ops when omitted
+	Ref               string      `yaml:"ref,omitempty"`                // branch, tag, or SHA; inherited from aether-ops when omitted
+	OverrideReason    string      `yaml:"override_reason,omitempty"`    // required when repo/ref override the inherited pin
 	RecurseSubmodules bool        `yaml:"recurse_submodules,omitempty"` // clone with --recurse-submodules
 	Patches           []FilePatch `yaml:"patches,omitempty"`            // user file overrides applied after the built-in adaptations
 	DebsExclude       []string    `yaml:"debs_exclude,omitempty"`       // discovered apt packages to skip bundling (pre-installed on target)
@@ -135,10 +156,53 @@ type FilePatch struct {
 
 // HelmChartsSpec declares a helm chart repository to bundle. Multiple entries
 // are supported so bundles can ship several chart sets (e.g. sdcore + ran).
+//
+// When RefFrom is set, the chart's ref is inherited from the named value
+// in the bundled OnRamp tree. Setting Ref as well is an override when it
+// differs from the inherited ref, and requires OverrideReason. An empty
+// OnRamp value means OnRamp does not pin the chart; Ref and
+// OverrideReason are then both required.
 type HelmChartsSpec struct {
-	Name string `yaml:"name"`          // short identifier used as the extraction dir name
-	Repo string `yaml:"repo"`          // git URL (required)
-	Ref  string `yaml:"ref,omitempty"` // branch, tag, or SHA; defaults to remote HEAD
+	Name           string          `yaml:"name"`                      // short identifier used as the extraction dir name
+	Repo           string          `yaml:"repo"`                      // git URL (required)
+	Ref            string          `yaml:"ref,omitempty"`             // branch, tag, or SHA; defaults to remote HEAD
+	RefFrom        *OnrampValueRef `yaml:"ref_from,omitempty"`        // OnRamp value the ref is inherited from
+	OverrideReason string          `yaml:"override_reason,omitempty"` // required when Ref overrides RefFrom
+}
+
+// OnrampValueRef names a scalar value inside the bundled OnRamp tree and
+// how to turn it into a git ref. File is relative to the OnRamp repo
+// root; Key is a dotted mapping path (e.g. "core.helm.chart_version").
+// Format is a template in which "{value}" is replaced with the OnRamp
+// value (e.g. "v{value}" for repos that tag releases with a "v" prefix);
+// it defaults to "{value}".
+type OnrampValueRef struct {
+	OnrampFile string `yaml:"onramp_file"`
+	Key        string `yaml:"key"`
+	Format     string `yaml:"format,omitempty"`
+}
+
+// FormatValuePlaceholder is the token OnrampValueRef.Format replaces with
+// the OnRamp value.
+const FormatValuePlaceholder = "{value}"
+
+// Apply renders value through Format.
+func (r OnrampValueRef) Apply(value string) string {
+	format := r.Format
+	if format == "" {
+		format = FormatValuePlaceholder
+	}
+	return strings.ReplaceAll(format, FormatValuePlaceholder, value)
+}
+
+// KeyPath splits Key into its mapping segments.
+func (r OnrampValueRef) KeyPath() []string {
+	return strings.Split(r.Key, ".")
+}
+
+// String describes the reference for logs and manifest records.
+func (r OnrampValueRef) String() string {
+	return fmt.Sprintf("onramp %s %s", r.OnrampFile, r.Key)
 }
 
 // ImagesSpec controls which container images the builder pulls and stages
@@ -160,6 +224,13 @@ type ImagesSpec struct {
 	// a key here, the builder clones the repo and runs docker build instead
 	// of pulling from a registry. When empty, all images are pulled.
 	Sources map[string]ImageSourceSpec `yaml:"sources,omitempty"`
+
+	// OnrampComponents selects the OnRamp components (directories under
+	// deps/ in the OnRamp repo, e.g. "ocudu", "gnbsim") whose container
+	// images are added to the auto-extracted set. The builder reads image
+	// references from each component's role defaults/vars and from the
+	// component's section of vars/main*.yml. Requires AutoExtract.
+	OnrampComponents []string `yaml:"onramp_components,omitempty"`
 
 	// Extra is appended to the auto-extracted set when AutoExtract is true.
 	// Used for standalone images that are not referenced by any bundled chart.
@@ -308,8 +379,11 @@ func ValidateSpec(s *Spec) error {
 	}
 
 	if s.RKE2 != nil {
-		if s.RKE2.Version == "" {
-			return fmt.Errorf("rke2.version is required when rke2 section is present")
+		if s.RKE2.Version == "" && s.Onramp == nil {
+			return fmt.Errorf("rke2.version is required when the bundle has no onramp section to inherit it from")
+		}
+		if s.RKE2.OverrideReason != "" && s.RKE2.Version == "" {
+			return fmt.Errorf("rke2.override_reason is set but rke2.version is not; an override needs the overriding version")
 		}
 		switch s.RKE2.ImageMode {
 		case ImageModeAllInOne, ImageModeCoreVariant:
@@ -324,8 +398,11 @@ func ValidateSpec(s *Spec) error {
 	}
 
 	if s.Helm != nil {
-		if s.Helm.Version == "" {
-			return fmt.Errorf("helm.version is required when helm section is present")
+		if s.Helm.Version == "" && s.Onramp == nil {
+			return fmt.Errorf("helm.version is required when the bundle has no onramp section to inherit it from")
+		}
+		if s.Helm.OverrideReason != "" && s.Helm.Version == "" {
+			return fmt.Errorf("helm.override_reason is set but helm.version is not; an override needs the overriding version")
 		}
 	}
 
@@ -349,8 +426,11 @@ func ValidateSpec(s *Spec) error {
 	}
 
 	if s.Onramp != nil {
-		if s.Onramp.Repo == "" {
-			return fmt.Errorf("onramp.repo is required when onramp section is present")
+		if s.AetherOps == nil && (s.Onramp.Repo == "" || s.Onramp.Ref == "") {
+			return fmt.Errorf("onramp.repo and onramp.ref are required when the bundle has no aether_ops section to inherit them from")
+		}
+		if s.Onramp.OverrideReason != "" && s.Onramp.Repo == "" && s.Onramp.Ref == "" {
+			return fmt.Errorf("onramp.override_reason is set but neither onramp.repo nor onramp.ref is; an override needs the overriding value")
 		}
 		if err := ValidateFilePatches(s.Onramp.Patches, "onramp.patches"); err != nil {
 			return err
@@ -369,11 +449,42 @@ func ValidateSpec(s *Spec) error {
 			return fmt.Errorf("helm_charts[%d].name %q is duplicated", i, hc.Name)
 		}
 		chartNames[hc.Name] = true
+		if hc.RefFrom != nil {
+			if err := validateOnrampValueRef(*hc.RefFrom, fmt.Sprintf("helm_charts[%d].ref_from", i)); err != nil {
+				return err
+			}
+			if s.Onramp == nil {
+				return fmt.Errorf("helm_charts[%d].ref_from requires an onramp section", i)
+			}
+		} else if hc.OverrideReason != "" {
+			return fmt.Errorf("helm_charts[%d].override_reason is only meaningful with ref_from (there is no inherited ref to override)", i)
+		}
+		if hc.OverrideReason != "" && hc.Ref == "" {
+			return fmt.Errorf("helm_charts[%d].override_reason is set but helm_charts[%d].ref is not; an override needs the overriding ref", i, i)
+		}
 	}
 
 	if s.Images != nil {
 		if !s.Images.AutoExtract && len(s.Images.Extra) > 0 {
 			return fmt.Errorf("images.extra is only meaningful when images.auto_extract is true; use images.list instead")
+		}
+		if len(s.Images.OnrampComponents) > 0 {
+			if !s.Images.AutoExtract {
+				return fmt.Errorf("images.onramp_components requires images.auto_extract: true")
+			}
+			if s.Onramp == nil {
+				return fmt.Errorf("images.onramp_components requires an onramp section")
+			}
+			seen := map[string]bool{}
+			for i, c := range s.Images.OnrampComponents {
+				if !validOnrampComponent.MatchString(c) {
+					return fmt.Errorf("images.onramp_components[%d] %q must be a directory name under the OnRamp deps/ tree", i, c)
+				}
+				if seen[c] {
+					return fmt.Errorf("images.onramp_components contains duplicate %q", c)
+				}
+				seen[c] = true
+			}
 		}
 		for i, ref := range append(append([]string{}, s.Images.List...), s.Images.Extra...) {
 			if strings.TrimSpace(ref) == "" {
@@ -408,6 +519,30 @@ func ValidateSpec(s *Spec) error {
 		}
 	}
 
+	return nil
+}
+
+// validateOnrampValueRef checks that ref names a value inside the OnRamp
+// tree: a relative file path that stays within the repo, a dotted key,
+// and a format containing the value placeholder.
+func validateOnrampValueRef(ref OnrampValueRef, field string) error {
+	if ref.OnrampFile == "" {
+		return fmt.Errorf("%s.onramp_file is required", field)
+	}
+	if strings.Contains(ref.OnrampFile, "\\") || !filepath.IsLocal(filepath.FromSlash(ref.OnrampFile)) {
+		return fmt.Errorf("%s.onramp_file %q must be a relative path inside the OnRamp repo", field, ref.OnrampFile)
+	}
+	if ref.Key == "" {
+		return fmt.Errorf("%s.key is required", field)
+	}
+	for _, seg := range ref.KeyPath() {
+		if seg == "" {
+			return fmt.Errorf("%s.key %q has an empty segment", field, ref.Key)
+		}
+	}
+	if ref.Format != "" && !strings.Contains(ref.Format, FormatValuePlaceholder) {
+		return fmt.Errorf("%s.format %q must contain %s", field, ref.Format, FormatValuePlaceholder)
+	}
 	return nil
 }
 
