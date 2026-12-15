@@ -132,11 +132,13 @@ jobs:
           BUNDLE_SHA=$(awk '{print $1}' dist/bundle.tar.zst.sha256)
           BUNDLE_SIZE=$(du -h dist/bundle.tar.zst | awk '{print $1}')
 
-          # Extract component versions from the dev spec
-          SPEC=specs/bundle-dev.yaml
-          RKE2=$(awk '/^rke2:/{f=1} f && /version:/{print $2; exit}' "$SPEC" | tr -d '"')
-          HELM=$(awk '/^helm:/{f=1} f && /version:/{print $2; exit}' "$SPEC" | tr -d '"')
-          SDCORE=$(awk '/name: sdcore-helm-charts/{f=1} f && /ref:/{print $2; exit}' "$SPEC" | tr -d '"')
+          # Read component versions from the built bundle's manifest:
+          # the spec inherits most pins from aether-ops and OnRamp, so
+          # only the manifest holds the resolved values.
+          MANIFEST=$(tar --use-compress-program=zstd -xOf dist/bundle.tar.zst manifest.json)
+          RKE2=$(jq -r '.components.rke2.version // empty' <<<"$MANIFEST")
+          HELM=$(jq -r '.components.helm.version // empty' <<<"$MANIFEST")
+          SDCORE=$(jq -r '.components.helm_charts[]? | select(.name=="sdcore-helm-charts") | .ref // empty' <<<"$MANIFEST")
           NF_COUNT=$(tar --use-compress-program=zstd -tf dist/bundle.tar.zst 2>/dev/null | grep -c '^images/' || echo "0")
           BUILD_REF="${{ inputs.build_ref || 'main' }}"
 

@@ -1,6 +1,24 @@
 schema_version: 2
 bundle_version: "2026.11.04.1"
 
+# Pin inheritance
+# ---------------
+# This bundle pins only what it adds itself. Everything a lower layer
+# already pins is inherited at build time:
+#
+#   aether-ops release versions.json  → onramp.repo, onramp.ref
+#   OnRamp vars/main.yml at that ref  → rke2.version, helm.version,
+#                                       sdcore-helm-charts ref
+#   OnRamp role defaults              → strimzi chart ref, the container
+#                                       images of images.onramp_components
+#
+# Setting an inherited field to a different value is an override: the
+# item must also carry `override_reason:`, or the build fails naming
+# both values. Every pin and its origin (inherited / override / spec) is
+# recorded under `pins` in the bundle manifest. Run
+#   build-bundle --spec specs/bundle.yaml --resolve-only
+# to print the resolved pins without fetching anything else.
+
 ubuntu:
   suites: [noble, noble-updates, noble-security]
   architectures: [amd64]
@@ -31,7 +49,8 @@ debs:
   - name: linux-firmware-intel-misc
 
 rke2:
-  version: "v1.36.4+rke2r1"
+  # version: inherited from OnRamp vars/main.yml k8s.rke2.version.
+  # Setting it to a different value requires override_reason.
   # sd-core needs multus (NetworkAttachmentDefinition CRD) alongside
   # canal (default pod network). all-in-one ships only canal, so use
   # core+variant with both variants to pull in multus images.
@@ -40,12 +59,17 @@ rke2:
   # source: https://github.com/rancher/rke2/releases/download
   #   ↑ optional override; defaults to GitHub releases
 
-helm:
-  version: "v3.20.0"
+# An empty mapping bundles Helm at the version OnRamp vars/main.yml
+# k8s.helm.version states. Setting version: to a different value
+# requires override_reason.
+helm: {}
 
 aether_ops:
-  version: "v1.0.6"
-  source: ./artifacts/aether-ops_1.0.6_linux_amd64.tar.gz # local pre-built binary
+  version: "v1.0.7"
+  # Local release archive. The aether-gui/aether-ops repo is private, so
+  # the unauthenticated release download mode (version only) cannot
+  # fetch it. The archive's versions.json supplies the OnRamp pin.
+  source: ./artifacts/aether-ops_1.0.7_linux_amd64.tar.gz
   # ref: "main"           # build from source at this git ref (mutually exclusive with source)
   # repo: aether-gui/aether-ops
   # frontend_ref: ""      # override frontend submodule (source build only)
@@ -79,10 +103,16 @@ aether_ops:
 # to /var/lib/aether-ops/aether-onramp on install. Post-clone patches
 # applied by the builder (see internal/builder/onramp.go) adapt upstream
 # defaults to the bundled-deployment model — notably flipping
-# `airgapped.enabled: true` so `apt: update_cache` calls are gated off.
+# `airgapped.enabled: true` so `apt: update_cache` calls are gated off,
+# and setting k8s.rke2.version / k8s.helm.version to the bundled
+# versions so the k8s roles never try to reinstall from the internet.
 onramp:
-  repo: https://github.com/opennetworkinglab/aether-onramp.git
-  ref: fe0c5d4a86c7eece16e44b510727a91862df6705
+  # repo and ref are inherited from the aether-ops release's
+  # versions.json — the OnRamp commit that release was validated with.
+  # To deploy a different OnRamp, set ref (and repo for a fork) plus a
+  # reason:
+  #   ref: <sha>
+  #   override_reason: "why this bundle must not use aether-ops's OnRamp"
   recurse_submodules: false
   # Packages discovered by the scanner but pre-installed on the target
   # (e.g. the RT kernel is part of the OCUDU ISO profile). Bundling
@@ -119,18 +149,35 @@ onramp:
 
 # Helm chart repositories to bundle. Each entry is cloned to
 # /var/lib/aether-ops/helm-charts/<name> on the target host.
+#
+# `ref_from` inherits the chart's git ref from a value in the bundled
+# OnRamp tree: `onramp_file` is relative to the OnRamp repo root, `key`
+# is a dotted mapping path, and `format` turns the value into a ref
+# ("{value}" is replaced; default "{value}"). Setting `ref:` as well is
+# an override when it differs, and needs `override_reason:`. An empty
+# OnRamp value means OnRamp leaves the chart unpinned; `ref:` and
+# `override_reason:` are then both required.
 helm_charts:
   - name: sdcore-helm-charts
     repo: https://github.com/omec-project/sdcore-helm-charts.git
-    ref: v6.1.7
+    ref_from:
+      onramp_file: vars/main.yml
+      key: core.helm.chart_version
+      format: "v{value}"
   # Operator charts required by sdcore v6.x. The onramp installs them
   # from these bundled copies in airgap mode (opennetworkinglab/aether-onramp#277).
   - name: mongodb-kubernetes
     repo: https://github.com/mongodb/mongodb-kubernetes.git
+    ref_from:
+      onramp_file: deps/5gc/roles/core/defaults/main.yml
+      key: core.mongodb.operator.helm.chart_version
     ref: "1.15.0"
+    override_reason: "OnRamp leaves the MongoDB operator chart unpinned (chart_version is empty, meaning latest); an offline bundle needs a fixed version"
   - name: strimzi-kafka-operator
     repo: https://github.com/strimzi/strimzi-kafka-operator.git
-    ref: "1.3.0"
+    ref_from:
+      onramp_file: deps/5gc/roles/core/defaults/main.yml
+      key: core.kafka.operator.helm.chart_version
 
 # Container images to pre-pull and stage for RKE2's airgap image loader.
 # When auto_extract is true, the builder scans the cloned helm charts for
@@ -139,6 +186,12 @@ helm_charts:
 images:
   auto_extract: true
   # list: []             # used when auto_extract is false — must be complete
+  # OnRamp components whose container images are bundled. The builder
+  # reads image references (keys named `image` or ending in `_image`)
+  # from deps/<component>/roles/*/{defaults,vars}/ and from the
+  # component's section of vars/main*.yml in the bundled OnRamp tree.
+  # common covers the preflight CPU probe image.
+  onramp_components: [common, ocudu, gnbsim, ueransim]
   extra:
     # MongoDB Community Operator images (sdcore v6.x uses operators
     # instead of Bitnami subcharts). Images must be in the airgap store
@@ -156,16 +209,6 @@ images:
     # and from a local manifest in airgap mode.
     - docker.io/rancher/local-path-provisioner:v0.0.24
     - docker.io/library/busybox:1.37
-    # OnRamp ocudu role's Docker images. The onramp scanner only
-    # extracts apt/pip deps today, not Docker image references in
-    # role vars (ocudu.docker.container.gnb_image / ue_image) or
-    # role defaults (ocudu.docker.preflight.probe_image), so these
-    # are listed explicitly until that scanner exists.
-    - docker.io/aetherproject/ocudu:rel-1.1.0
-    - docker.io/aetherproject/srsran-ue:rel-1.1.0
-    # Preflight probe used by ocudu/roles/gNB and uEsimulator to
-    # verify Docker can see N CPUs before starting workloads.
-    - ghcr.io/omec-project/pod-init:rel-1.2.3
   exclude:
     # Legacy Docker v1 manifest; go-containerregistry cannot pull these.
     # Dependent services should be pointed at a newer image, or this entry

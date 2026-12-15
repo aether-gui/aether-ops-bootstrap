@@ -189,7 +189,7 @@ func TestBuildAetherOpsLocalBinary(t *testing.T) {
 	}
 
 	stageDir := t.TempDir()
-	entry, err := BuildAetherOps(context.Background(), &Downloader{}, spec, stageDir)
+	entry, _, err := BuildAetherOps(context.Background(), &Downloader{}, spec, stageDir)
 	if err != nil {
 		t.Fatalf("BuildAetherOps: %v", err)
 	}

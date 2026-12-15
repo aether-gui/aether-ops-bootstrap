@@ -65,6 +65,7 @@ type Manifest struct {
     BundleSHA256  string                  `json:"bundle_sha256"`
     BuildInfo     BuildInfo               `json:"build_info"`
     Components    ComponentList           `json:"components"`
+    Pins          []PinRecord             `json:"pins,omitempty"`
 }
 
 type ComponentList struct {
@@ -78,6 +79,34 @@ type ComponentList struct {
     Templates  *TemplatesEntry             `json:"templates,omitempty"`
 }
 ```
+
+## Pin provenance
+
+`pins` records where every version pin in the bundle came from (see
+[pin inheritance](./bundle-yaml-reference.md#pin-inheritance)). It is
+informational — the launcher installs from `components` and ignores
+`pins` — and absent from bundles built before it existed.
+
+```json
+"pins": [
+  {"name": "onramp.ref", "value": "9a015eb4eb788baa4db34da9f522e4e80f0d24f2",
+   "origin": "inherited", "from": "aether-ops v1.0.7 versions.json onramp.ref"},
+  {"name": "rke2.version", "value": "v1.36.4+rke2r1",
+   "origin": "inherited", "from": "onramp vars/main.yml k8s.rke2.version"},
+  {"name": "helm_charts[mongodb-kubernetes].ref", "value": "1.15.0",
+   "origin": "override",
+   "from": "onramp deps/5gc/roles/core/defaults/main.yml core.mongodb.operator.helm.chart_version",
+   "reason": "OnRamp leaves the MongoDB operator chart unpinned"},
+  {"name": "images[ghcr.io/omec-project/pod-init]", "value": "ghcr.io/omec-project/pod-init:rel-1.3.2",
+   "origin": "inherited", "from": "onramp deps/common/roles/preflight/defaults/main.yml preflight_probe_image"}
+]
+```
+
+`origin` is `inherited` (taken from a lower layer), `override` (the spec
+replaces or supplies a lower layer's pin; `inherited` holds the replaced
+value, empty when the lower layer stated none, and `reason` the declared
+justification), or `spec` (something only the bundle adds, such as the
+aether-ops version itself).
 
 ## Schema version handling
 

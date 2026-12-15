@@ -480,3 +480,40 @@ func TestReadSchemaVersionMismatch(t *testing.T) {
 		t.Errorf("ErrManifestSchema.Got = %d, want 999", schemaErr.Got)
 	}
 }
+
+func TestManifestPinsRoundTrip(t *testing.T) {
+	m := &Manifest{
+		SchemaVersion: SchemaVersion,
+		BundleVersion: "2026.12.15.1",
+		Pins: []PinRecord{
+			{Name: "onramp.ref", Value: "9a015eb", Origin: PinInherited, From: "aether-ops v1.0.7 versions.json onramp.ref"},
+			{Name: "rke2.version", Value: "v1.35.0+rke2r1", Origin: PinOverride, From: "onramp vars/main.yml k8s.rke2.version",
+				Inherited: "v1.36.4+rke2r1", Reason: "site certification"},
+		},
+	}
+	path := filepath.Join(t.TempDir(), "manifest.json")
+	if err := Write(path, m); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Read(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Pins) != 2 || got.Pins[1] != m.Pins[1] {
+		t.Errorf("pins = %+v", got.Pins)
+	}
+}
+
+func TestManifestWithoutPinsOmitsField(t *testing.T) {
+	data, err := json.Marshal(&Manifest{SchemaVersion: SchemaVersion})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(data, []byte(`"pins"`)) {
+		t.Errorf("empty pins should be omitted: %s", data)
+	}
+	// Manifests written before pins existed still parse.
+	if _, err := Parse([]byte(`{"schema_version":2,"bundle_version":"x","components":{}}`)); err != nil {
+		t.Errorf("Parse without pins: %v", err)
+	}
+}

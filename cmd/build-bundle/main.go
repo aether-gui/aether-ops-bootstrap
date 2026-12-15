@@ -5,12 +5,14 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
+	"text/tabwriter"
 	"time"
 
 	"github.com/aether-gui/aether-ops-bootstrap/internal/archive"
@@ -21,9 +23,13 @@ import (
 
 var gitSHA string // set via ldflags: -X main.gitSHA=...
 
+// resolveOnly stops each build after pin resolution; see --resolve-only.
+var resolveOnly bool
+
 func main() {
 	specPath := flag.String("spec", "specs/bundle.yaml", "path to spec file or directory of spec files")
 	output := flag.String("output", "dist/bundle.tar.zst", "output path (file for single spec, directory for multi-spec)")
+	flag.BoolVar(&resolveOnly, "resolve-only", false, "resolve and print the bundle's version pins and OnRamp-derived images, then exit without fetching artifacts or writing a bundle")
 	flag.Parse()
 
 	info, err := os.Stat(*specPath)
@@ -99,6 +105,125 @@ func buildOne(specPath, outputPath, lockPath string) error {
 	ctx := context.Background()
 	dl := &builder.Downloader{Client: &http.Client{Timeout: 30 * time.Minute}}
 
+	// Pin resolution runs first: aether-ops states the OnRamp ref, and
+	// the OnRamp tree at that ref states the RKE2 and Helm versions and
+	// the chart refs the rest of the build fetches.
+	var pins []bundle.PinRecord
+
+	// Acquire aether-ops and read the pins its release publishes.
+	var aetherOpsEntry *bundle.AetherOpsEntry
+	var aopsVersions *builder.AetherOpsVersions
+	if spec.AetherOps != nil {
+		if resolveOnly {
+			log.Printf("reading aether-ops %s pins...", spec.AetherOps.Version)
+			aopsVersions, err = builder.ResolveAetherOpsVersions(ctx, dl, spec.AetherOps)
+		} else {
+			log.Printf("building aether-ops %s...", spec.AetherOps.Version)
+			aetherOpsEntry, aopsVersions, err = builder.BuildAetherOps(ctx, dl, spec.AetherOps, stageDir)
+		}
+		if err != nil {
+			return err
+		}
+		if aetherOpsEntry != nil {
+			log.Printf("aether-ops staged (%d files)", len(aetherOpsEntry.Files))
+		}
+		if aopsVersions != nil {
+			log.Printf("aether-ops %s pins onramp %s @ %s", spec.AetherOps.Version, aopsVersions.OnRamp.Repo, aopsVersions.OnRamp.Ref)
+			if got := aopsVersions.AetherOps.Version; got != "" && strings.TrimPrefix(got, "v") != strings.TrimPrefix(spec.AetherOps.Version, "v") {
+				log.Printf("WARNING: aether_ops.version is %s but the artifact's %s describes aether-ops %s", spec.AetherOps.Version, builder.AetherOpsVersionsFile, got)
+			}
+		} else {
+			log.Printf("aether-ops %s publishes no %s", spec.AetherOps.Version, builder.AetherOpsVersionsFile)
+		}
+		pins = append(pins, bundle.PinRecord{Name: "aether_ops.version", Value: spec.AetherOps.Version, Origin: bundle.PinSpec})
+	}
+
+	onrampSourcePins, err := builder.ResolveOnrampSource(spec, aopsVersions)
+	if err != nil {
+		return err
+	}
+	pins = append(pins, onrampSourcePins...)
+
+	// Clone aether-onramp early: it supplies inherited pins, and its
+	// dependency scan feeds later artifact resolution (debs, wheels,
+	// images).
+	var onrampEntry *bundle.OnrampEntry
+	var onrampScan *builder.OnrampDependencyScan
+	var onrampImages *builder.OnrampImageScan
+	var onrampCheckout *builder.OnrampCheckout
+	if spec.Onramp != nil {
+		log.Printf("cloning aether-onramp from %s at %s...", spec.Onramp.Repo, spec.Onramp.Ref)
+		onrampCheckout, err = builder.CloneOnramp(ctx, spec.Onramp, stageDir)
+		if err != nil {
+			return err
+		}
+	}
+	onrampDir := ""
+	if onrampCheckout != nil {
+		onrampDir = onrampCheckout.Dir
+	}
+	onrampPins, err := builder.ResolveOnrampPins(spec, onrampDir)
+	if err != nil {
+		return err
+	}
+	pins = append(pins, onrampPins...)
+
+	if onrampCheckout != nil {
+		// specDir lets Finalize resolve relative `source:` paths in
+		// onramp.patches against the directory of the spec file.
+		specDir := filepath.Dir(specPath)
+		var versions builder.OnrampPatchVersions
+		if spec.Helm != nil {
+			versions.HelmVersion = spec.Helm.Version
+		}
+		if spec.RKE2 != nil {
+			versions.RKE2Version = spec.RKE2.Version
+		}
+		onrampEntry, err = onrampCheckout.Finalize(specDir, versions)
+		if err != nil {
+			return err
+		}
+		log.Printf("onramp staged at %s (sha %s, %d files)", onrampEntry.Path, onrampEntry.ResolvedSHA[:min(12, len(onrampEntry.ResolvedSHA))], len(onrampEntry.Files))
+
+		onrampRoot := filepath.Join(stageDir, onrampEntry.Path)
+		if spec.Images != nil && len(spec.Images.OnrampComponents) > 0 {
+			onrampImages, err = builder.ScanOnrampImages(onrampRoot, spec.Images.OnrampComponents)
+			if err != nil {
+				return fmt.Errorf("scanning onramp images: %w", err)
+			}
+			if len(onrampImages.Unresolved) > 0 {
+				return fmt.Errorf("onramp image scan found %d image reference(s) that cannot be pinned at build time:\n- %s",
+					len(onrampImages.Unresolved), strings.Join(onrampImages.Unresolved, "\n- "))
+			}
+			log.Printf("onramp image scan discovered %d images for components %s",
+				len(onrampImages.Images), strings.Join(spec.Images.OnrampComponents, ", "))
+			pins = append(pins, onrampImagePins(onrampImages)...)
+		}
+
+		if !resolveOnly {
+			onrampScan, err = builder.ScanOnrampDependencies(onrampRoot)
+			if err != nil {
+				return fmt.Errorf("scanning onramp dependencies: %w", err)
+			}
+			log.Printf("onramp scan discovered %d apt packages and %d pip requirements", len(onrampScan.AptPackages), len(onrampScan.PipRequirements))
+			if len(onrampScan.Unresolved) > 0 {
+				return fmt.Errorf(
+					"onramp dependency scan found %d unresolved offline requirement(s).\n"+
+						"Bundle build continued far enough to collect everything the scanner could resolve, "+
+						"but these references still need to be addressed before offline bundling is reliable.\n\n"+
+						"Unresolved references:\n- %s",
+					len(onrampScan.Unresolved),
+					strings.Join(onrampScan.Unresolved, "\n- "),
+				)
+			}
+		}
+	}
+
+	printPins(os.Stderr, pins)
+	if resolveOnly {
+		return nil
+	}
+
 	// Build RKE2 artifacts.
 	var rke2Entry *bundle.RKE2Entry
 	if spec.RKE2 != nil {
@@ -119,54 +244,6 @@ func buildOne(specPath, outputPath, lockPath string) error {
 			return err
 		}
 		log.Printf("Helm staged (%d files)", len(helmEntry.Files))
-	}
-
-	// Build aether-ops artifacts.
-	var aetherOpsEntry *bundle.AetherOpsEntry
-	if spec.AetherOps != nil {
-		log.Printf("building aether-ops %s...", spec.AetherOps.Version)
-		aetherOpsEntry, err = builder.BuildAetherOps(ctx, dl, spec.AetherOps, stageDir)
-		if err != nil {
-			return err
-		}
-		log.Printf("aether-ops staged (%d files)", len(aetherOpsEntry.Files))
-	}
-
-	// Clone aether-onramp early so downstream dependency discovery can
-	// feed later artifact resolution (debs, wheels, validation).
-	var onrampEntry *bundle.OnrampEntry
-	var onrampScan *builder.OnrampDependencyScan
-	if spec.Onramp != nil {
-		log.Printf("cloning aether-onramp from %s...", spec.Onramp.Repo)
-		// specDir lets BuildOnramp resolve relative `source:` paths in
-		// onramp.patches against the directory of the spec file.
-		specDir := filepath.Dir(specPath)
-		helmVersion := ""
-		if spec.Helm != nil {
-			helmVersion = spec.Helm.Version
-		}
-		onrampEntry, err = builder.BuildOnramp(ctx, spec.Onramp, stageDir, specDir, helmVersion)
-		if err != nil {
-			return err
-		}
-		log.Printf("onramp staged at %s (sha %s, %d files)", onrampEntry.Path, onrampEntry.ResolvedSHA[:min(12, len(onrampEntry.ResolvedSHA))], len(onrampEntry.Files))
-
-		onrampRoot := filepath.Join(stageDir, onrampEntry.Path)
-		onrampScan, err = builder.ScanOnrampDependencies(onrampRoot)
-		if err != nil {
-			return fmt.Errorf("scanning onramp dependencies: %w", err)
-		}
-		log.Printf("onramp scan discovered %d apt packages and %d pip requirements", len(onrampScan.AptPackages), len(onrampScan.PipRequirements))
-		if len(onrampScan.Unresolved) > 0 {
-			return fmt.Errorf(
-				"onramp dependency scan found %d unresolved offline requirement(s).\n"+
-					"Bundle build continued far enough to collect everything the scanner could resolve, "+
-					"but these references still need to be addressed before offline bundling is reliable.\n\n"+
-					"Unresolved references:\n- %s",
-				len(onrampScan.Unresolved),
-				strings.Join(onrampScan.Unresolved, "\n- "),
-			)
-		}
 	}
 
 	// Filter out discovered apt packages the spec marks as pre-installed
@@ -290,7 +367,7 @@ func buildOne(specPath, outputPath, lockPath string) error {
 	// Resolve the set of container images to include in the bundle.
 	var imagesEntry *bundle.ImagesEntry
 	if spec.Images != nil {
-		refs, err := resolveImageRefs(spec.Images, helmChartsEntries, stageDir)
+		refs, err := resolveImageRefs(spec.Images, helmChartsEntries, stageDir, onrampImages)
 		if err != nil {
 			return err
 		}
@@ -327,6 +404,7 @@ func buildOne(specPath, outputPath, lockPath string) error {
 		Onramp:           onrampEntry,
 		HelmCharts:       helmChartsEntries,
 		Images:           imagesEntry,
+		Pins:             pins,
 	})
 	manifestPath := filepath.Join(stageDir, "manifest.json")
 	if err := bundle.Write(manifestPath, manifest); err != nil {
@@ -578,11 +656,12 @@ func logBuildSummary(
 // resolveImageRefs computes the final set of image references to pull
 // for a given spec. When auto_extract is true, it walks each cloned helm
 // chart's values.yaml files and unions the discovered set with the
+// images the selected OnRamp components use (onramp may be nil) and the
 // operator-provided Extra list. When auto_extract is false, it simply
 // returns the explicit List from the spec. Entries in Exclude are then
 // removed — useful for skipping images that cannot be pulled (for
 // example, legacy Docker v1 manifests).
-func resolveImageRefs(spec *bundle.ImagesSpec, charts []bundle.HelmChartsEntry, stageDir string) ([]string, error) {
+func resolveImageRefs(spec *bundle.ImagesSpec, charts []bundle.HelmChartsEntry, stageDir string, onramp *builder.OnrampImageScan) ([]string, error) {
 	var refs []string
 	if spec.AutoExtract {
 		for _, hc := range charts {
@@ -593,6 +672,10 @@ func resolveImageRefs(spec *bundle.ImagesSpec, charts []bundle.HelmChartsEntry, 
 			}
 			log.Printf("extracted %d image refs from chart %q", len(extracted), hc.Name)
 			refs = append(refs, extracted...)
+		}
+		if onramp != nil {
+			refs = append(refs, onramp.Images...)
+			warnExtraShadowsOnramp(spec.Extra, onramp.Images)
 		}
 		refs = append(refs, spec.Extra...)
 	} else {
@@ -615,6 +698,71 @@ func resolveImageRefs(spec *bundle.ImagesSpec, charts []bundle.HelmChartsEntry, 
 		out = append(out, r)
 	}
 	return out, nil
+}
+
+// warnExtraShadowsOnramp logs images.extra entries that name an image
+// OnRamp already supplies at a different tag. Both tags would be bundled;
+// the extra entry is usually a stale hand pin.
+func warnExtraShadowsOnramp(extra, onramp []string) {
+	byRepo := map[string]string{}
+	for _, ref := range onramp {
+		byRepo[imageRepo(ref)] = ref
+	}
+	for _, ref := range extra {
+		if want, ok := byRepo[imageRepo(ref)]; ok && want != ref {
+			log.Printf("WARNING: images.extra lists %s but OnRamp uses %s; both are bundled. Remove the extra entry unless the old tag is still needed.", ref, want)
+		}
+	}
+}
+
+// imageRepo strips the tag and digest from an image reference.
+func imageRepo(ref string) string {
+	if i := strings.Index(ref, "@"); i >= 0 {
+		ref = ref[:i]
+	}
+	if i := strings.LastIndex(ref, ":"); i > strings.LastIndex(ref, "/") {
+		ref = ref[:i]
+	}
+	return ref
+}
+
+// onrampImagePins records each OnRamp-derived image as an inherited pin.
+func onrampImagePins(scan *builder.OnrampImageScan) []bundle.PinRecord {
+	out := make([]bundle.PinRecord, 0, len(scan.Images))
+	for _, ref := range scan.Images {
+		out = append(out, bundle.PinRecord{
+			Name:   fmt.Sprintf("images[%s]", imageRepo(ref)),
+			Value:  ref,
+			Origin: bundle.PinInherited,
+			From:   "onramp " + strings.Join(scan.Sources[ref], "; "),
+		})
+	}
+	return out
+}
+
+// printPins writes the resolved pin table.
+func printPins(w io.Writer, pins []bundle.PinRecord) {
+	if len(pins) == 0 {
+		return
+	}
+	fmt.Fprintln(w, "")
+	fmt.Fprintln(w, "=== Resolved Pins ===")
+	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
+	fmt.Fprintln(tw, "NAME\tVALUE\tORIGIN\tSOURCE")
+	for _, p := range pins {
+		detail := p.From
+		if p.Origin == bundle.PinOverride {
+			inherited := p.Inherited
+			if inherited == "" {
+				inherited = "none"
+			}
+			detail = fmt.Sprintf("%s (inherited: %s; reason: %s)", p.From, inherited, p.Reason)
+		}
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", p.Name, p.Value, p.Origin, detail)
+	}
+	tw.Flush()
+	fmt.Fprintln(w, "=== End Resolved Pins ===")
+	fmt.Fprintln(w, "")
 }
 
 func min(a, b int) int {

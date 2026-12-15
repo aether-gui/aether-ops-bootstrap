@@ -66,6 +66,8 @@ airgapped:
   enabled: false                 # set true to skip apt update_cache
 
 k8s:
+  rke2:
+    version: v1.36.4+rke2r1
   helm:
     version: v3.20.0
 
@@ -116,7 +118,7 @@ func TestBuildOnramp(t *testing.T) {
 	entry, err := BuildOnramp(context.Background(), &bundle.OnrampSpec{
 		Repo: url,
 		Ref:  "main",
-	}, stageDir, "", "v3.21.0")
+	}, stageDir, "", OnrampPatchVersions{HelmVersion: "v3.21.0", RKE2Version: "v1.36.5+rke2r1"})
 	if err != nil {
 		t.Fatalf("BuildOnramp: %v", err)
 	}
@@ -159,6 +161,9 @@ func TestBuildOnramp(t *testing.T) {
 	}
 	if !strings.Contains(got, "version: v3.21.0") {
 		t.Errorf("expected k8s.helm.version=v3.21.0 after BuildOnramp, got:\n%s", got)
+	}
+	if !strings.Contains(got, "rke2:\n    version: v1.36.5+rke2r1") {
+		t.Errorf("expected k8s.rke2.version=v1.36.5+rke2r1 after BuildOnramp, got:\n%s", got)
 	}
 	if !strings.Contains(got, "local_charts: true") {
 		t.Errorf("expected core.helm.local_charts=true after BuildOnramp, got:\n%s", got)
@@ -207,7 +212,7 @@ func TestBuildOnrampPatchesBlueprintVariants(t *testing.T) {
 	})
 
 	stageDir := t.TempDir()
-	entry, err := BuildOnramp(context.Background(), &bundle.OnrampSpec{Repo: url}, stageDir, "", "v3.21.0")
+	entry, err := BuildOnramp(context.Background(), &bundle.OnrampSpec{Repo: url}, stageDir, "", OnrampPatchVersions{HelmVersion: "v3.21.0", RKE2Version: "v1.36.5+rke2r1"})
 	if err != nil {
 		t.Fatalf("BuildOnramp: %v", err)
 	}
@@ -253,7 +258,7 @@ func TestBuildOnrampCleansExistingDest(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := BuildOnramp(context.Background(), &bundle.OnrampSpec{Repo: url}, stageDir, "", "v3.21.0"); err != nil {
+	if _, err := BuildOnramp(context.Background(), &bundle.OnrampSpec{Repo: url}, stageDir, "", OnrampPatchVersions{HelmVersion: "v3.21.0", RKE2Version: "v1.36.5+rke2r1"}); err != nil {
 		t.Fatalf("BuildOnramp: %v", err)
 	}
 
@@ -292,7 +297,7 @@ func TestBuildOnrampAppliesUserPatches(t *testing.T) {
 				Source: "patches/gnb_zmq.yaml",
 			},
 		},
-	}, stageDir, specDir, "v3.21.0")
+	}, stageDir, specDir, OnrampPatchVersions{HelmVersion: "v3.21.0", RKE2Version: "v1.36.5+rke2r1"})
 	if err != nil {
 		t.Fatalf("BuildOnramp: %v", err)
 	}
@@ -368,7 +373,7 @@ func TestBuildOnrampMissingPatchTargetIsHardError(t *testing.T) {
 		Patches: []bundle.FilePatch{
 			{Target: "does/not/exist.conf", Content: "x"},
 		},
-	}, stageDir, "", "v3.21.0")
+	}, stageDir, "", OnrampPatchVersions{HelmVersion: "v3.21.0", RKE2Version: "v1.36.5+rke2r1"})
 	if err == nil {
 		t.Fatal("expected error when patch target is absent from clone")
 	}
@@ -413,5 +418,52 @@ func TestBuildHelmCharts(t *testing.T) {
 		if _, err := os.Stat(chartPath); err != nil {
 			t.Errorf("%s: Chart.yaml missing: %v", e.Name, err)
 		}
+	}
+}
+
+// TestOnrampFinalizeLeavesUnshippedVersions verifies that an empty
+// version (the bundle does not ship that component) leaves the OnRamp
+// value untouched rather than blanking it.
+func TestOnrampFinalizeLeavesUnshippedVersions(t *testing.T) {
+	url, _ := setupGitFixture(t, map[string]string{"vars/main.yml": upstreamVarsMainYAML})
+	stageDir := t.TempDir()
+
+	checkout, err := CloneOnramp(context.Background(), &bundle.OnrampSpec{Repo: url}, stageDir)
+	if err != nil {
+		t.Fatalf("CloneOnramp: %v", err)
+	}
+	// Inherited pins are read from the clone before patching.
+	v, found, err := ReadOnrampValue(checkout.Dir, bundle.OnrampValueRef{OnrampFile: "vars/main.yml", Key: "k8s.rke2.version"})
+	if err != nil || !found || v != "v1.36.4+rke2r1" {
+		t.Fatalf("pre-patch rke2 version = %q, %v, %v", v, found, err)
+	}
+
+	entry, err := checkout.Finalize("", OnrampPatchVersions{})
+	if err != nil {
+		t.Fatalf("Finalize: %v", err)
+	}
+	for _, p := range entry.Patches {
+		if strings.Contains(p.Source, "k8s.") {
+			t.Errorf("unexpected k8s patch with empty versions: %s", p.Source)
+		}
+	}
+	got, err := os.ReadFile(filepath.Join(checkout.Dir, "vars", "main.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(got), "version: v1.36.4+rke2r1") || !strings.Contains(string(got), "version: v3.20.0") {
+		t.Errorf("k8s versions changed without a bundled version:\n%s", got)
+	}
+}
+
+// TestOnrampRKE2PatchIsStrict verifies that a vars/main.yml without
+// k8s.rke2.version fails the build when the bundle ships RKE2, so an
+// upstream rename cannot silently re-enable the online reinstall.
+func TestOnrampRKE2PatchIsStrict(t *testing.T) {
+	vars := strings.Replace(upstreamVarsMainYAML, "  rke2:\n    version: v1.36.4+rke2r1\n", "", 1)
+	url, _ := setupGitFixture(t, map[string]string{"vars/main.yml": vars})
+	_, err := BuildOnramp(context.Background(), &bundle.OnrampSpec{Repo: url}, t.TempDir(), "", OnrampPatchVersions{RKE2Version: "v1.36.4+rke2r1"})
+	if err == nil || !strings.Contains(err.Error(), "k8s.rke2.version") {
+		t.Fatalf("expected k8s.rke2.version patch error, got %v", err)
 	}
 }

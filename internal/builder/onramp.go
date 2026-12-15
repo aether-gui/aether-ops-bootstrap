@@ -35,7 +35,7 @@ const localSDCoreChartDir = "/var/lib/aether-ops/helm-charts/sdcore-helm-charts/
 // blueprint patches just make sure aether-ops's HandleComposeConfig
 // merge can't restore an OCI-pointing chart_ref over the patched
 // main.yml.
-func onrampPatches(destDir, helmVersion string) ([]patch.Action, error) {
+func onrampPatches(destDir string, v OnrampPatchVersions) ([]patch.Action, error) {
 	actions := []patch.Action{
 		// Upstream defaults `airgapped.enabled: false` to keep stock
 		// online installs unchanged. Bundles built here always target
@@ -47,17 +47,32 @@ func onrampPatches(destDir, helmVersion string) ([]patch.Action, error) {
 			KeyPath: []string{"airgapped", "enabled"},
 			Value:   true,
 		},
+	}
+	if v.HelmVersion != "" {
 		// onramp's k8s/helm role checks the installed binary's version
 		// against k8s.helm.version and (if different) tries to download
 		// get-helm.sh from raw.githubusercontent.com to reinstall.
 		// In airgap that fetch fails; pin the expected version to
 		// whatever the bundle actually ships so the role short-circuits
 		// the reinstall path entirely.
-		patch.SetYAMLField{
+		actions = append(actions, patch.SetYAMLField{
 			RelPath: filepath.Join("vars", "main.yml"),
 			KeyPath: []string{"k8s", "helm", "version"},
-			Value:   helmVersion,
-		},
+			Value:   v.HelmVersion,
+		})
+	}
+	if v.RKE2Version != "" {
+		// onramp's k8s/rke2 role reinstalls RKE2 from get.rke2.io when
+		// the installed version does not contain k8s.rke2.version. In
+		// airgap that fetch fails; pin the expected version to the
+		// RKE2 the bundle ships so the role skips the reinstall.
+		actions = append(actions, patch.SetYAMLField{
+			RelPath: filepath.Join("vars", "main.yml"),
+			KeyPath: []string{"k8s", "rke2", "version"},
+			Value:   v.RKE2Version,
+		})
+	}
+	actions = append(actions,
 		// Upstream defaults sd-core's chart_ref to an OCI registry
 		// (`oci://ghcr.io/omec-project/sd-core`) with local_charts off.
 		// In airgap ghcr.io is unreachable; flip to local_charts and
@@ -72,7 +87,7 @@ func onrampPatches(destDir, helmVersion string) ([]patch.Action, error) {
 			KeyPath: []string{"core", "helm", "chart_ref"},
 			Value:   localSDCoreChartDir,
 		},
-	}
+	)
 
 	// Patch every blueprint variant (vars/main-<flavor>.yml) too.
 	// aether-ops's HandleComposeConfig deep-merges the selected
@@ -89,7 +104,8 @@ func onrampPatches(destDir, helmVersion string) ([]patch.Action, error) {
 		if err != nil {
 			return nil, fmt.Errorf("relpath for %s: %w", bp, err)
 		}
-		// k8s.helm.version is *not* patched on blueprints — k8s/* is
+		// k8s.helm.version and k8s.rke2.version are *not* patched on
+		// blueprints — k8s/* is
 		// not part of aether-ops's compose merge, so a blueprint
 		// without that block (the common case) would force the
 		// patcher to auto-create intermediates, which the patch
@@ -118,20 +134,30 @@ func onrampPatches(destDir, helmVersion string) ([]patch.Action, error) {
 	return actions, nil
 }
 
-// BuildOnramp clones the aether-onramp repository into the bundle staging
-// area so it can be shipped for airgapped installs. The cloned tree is
-// placed at "onramp/aether-onramp" relative to stageDir; the manifest
-// records that path plus the resolved commit SHA for reproducibility.
-//
-// specDir is the directory of the bundle spec file; it is used to
-// resolve any relative `source:` paths in spec.Patches. Pass "" when
-// no user patches are configured.
-//
-// helmVersion is the version string of the helm binary the bundle
-// ships (e.g. "v3.21.0"). It is written into the patched
-// vars/main.yml so onramp's k8s/helm role doesn't re-fetch helm
-// from raw.githubusercontent.com on a version mismatch.
-func BuildOnramp(ctx context.Context, spec *bundle.OnrampSpec, stageDir, specDir, helmVersion string) (*bundle.OnrampEntry, error) {
+// OnrampPatchVersions carries the component versions the bundle ships
+// that the built-in OnRamp patches write into vars/main.yml. An empty
+// field leaves the corresponding OnRamp value untouched (the bundle does
+// not ship that component).
+type OnrampPatchVersions struct {
+	// HelmVersion is the bundled helm binary's version (e.g. "v3.21.0").
+	HelmVersion string
+	// RKE2Version is the bundled RKE2 version (e.g. "v1.36.4+rke2r1").
+	RKE2Version string
+}
+
+// OnrampCheckout is a cloned, not yet patched, aether-onramp tree in the
+// bundle staging area. Pins the bundle inherits from OnRamp are read
+// from it before Finalize applies the patches.
+type OnrampCheckout struct {
+	spec        *bundle.OnrampSpec
+	RelPath     string // bundle-relative path, "onramp/aether-onramp"
+	Dir         string // absolute path of the clone
+	ResolvedSHA string
+}
+
+// CloneOnramp clones the aether-onramp repository into the bundle staging
+// area at "onramp/aether-onramp" and checks out spec.Ref.
+func CloneOnramp(ctx context.Context, spec *bundle.OnrampSpec, stageDir string) (*OnrampCheckout, error) {
 	relPath := filepath.Join("onramp", "aether-onramp")
 	destDir := filepath.Join(stageDir, relPath)
 
@@ -139,12 +165,22 @@ func BuildOnramp(ctx context.Context, spec *bundle.OnrampSpec, stageDir, specDir
 	if err != nil {
 		return nil, fmt.Errorf("cloning onramp: %w", err)
 	}
+	return &OnrampCheckout{spec: spec, RelPath: relPath, Dir: destDir, ResolvedSHA: resolvedSHA}, nil
+}
 
+// Finalize applies the built-in offline adaptations and the spec's user
+// patches to the checkout, then hashes the tree into a manifest entry.
+//
+// specDir is the directory of the bundle spec file; it is used to
+// resolve any relative `source:` paths in spec.Patches. Pass "" when
+// no user patches are configured.
+func (c *OnrampCheckout) Finalize(specDir string, versions OnrampPatchVersions) (*bundle.OnrampEntry, error) {
+	spec, destDir, relPath := c.spec, c.Dir, c.RelPath
 	var patchRecords []bundle.PatchRecord
 
 	// Apply onramp-specific patches to the cloned tree before
 	// hashing so the manifest reflects the on-disk state shipped.
-	patches, err := onrampPatches(destDir, helmVersion)
+	patches, err := onrampPatches(destDir, versions)
 	if err != nil {
 		return nil, fmt.Errorf("computing onramp patches: %w", err)
 	}
@@ -179,12 +215,25 @@ func BuildOnramp(ctx context.Context, spec *bundle.OnrampSpec, stageDir, specDir
 	return &bundle.OnrampEntry{
 		Repo:        spec.Repo,
 		Ref:         spec.Ref,
-		ResolvedSHA: resolvedSHA,
+		ResolvedSHA: c.ResolvedSHA,
 		TreeSHA256:  bundle.ComputeTreeSHA256(files),
 		Path:        relPath,
 		Files:       files,
 		Patches:     patchRecords,
 	}, nil
+}
+
+// BuildOnramp clones the aether-onramp repository into the bundle staging
+// area and finalizes it in one step; see CloneOnramp and Finalize. The
+// cloned tree is placed at "onramp/aether-onramp" relative to stageDir;
+// the manifest records that path plus the resolved commit SHA for
+// reproducibility.
+func BuildOnramp(ctx context.Context, spec *bundle.OnrampSpec, stageDir, specDir string, versions OnrampPatchVersions) (*bundle.OnrampEntry, error) {
+	c, err := CloneOnramp(ctx, spec, stageDir)
+	if err != nil {
+		return nil, err
+	}
+	return c.Finalize(specDir, versions)
 }
 
 // recordPatch returns a manifest record for an action that has just

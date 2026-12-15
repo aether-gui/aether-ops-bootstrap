@@ -847,3 +847,203 @@ func isYAMLFile(path string) bool {
 		return false
 	}
 }
+
+// OnrampImageScan is the set of container images the selected OnRamp
+// components run, as stated in the OnRamp tree.
+type OnrampImageScan struct {
+	// Images is sorted and deduplicated; refs are fully qualified
+	// (Docker Hub shorthands gain a "docker.io/" prefix).
+	Images []string
+	// Sources maps each image to the "<file> <key>" locations that
+	// reference it, sorted.
+	Sources map[string][]string
+	// Unresolved lists image references that cannot be pinned at
+	// build time (templated or untagged values).
+	Unresolved []string
+}
+
+// ScanOnrampImages extracts container image references for the given
+// OnRamp components from the checkout at root.
+//
+// For each component C it reads:
+//   - every YAML file under deps/C/roles/*/defaults/ and deps/C/roles/*/vars/
+//   - the top-level C section of vars/main.yml and every vars/main-*.yml
+//     blueprint, which override the role defaults at deploy time.
+//
+// A mapping key named "image" or ending in "_image" whose value is a
+// string is an image reference. Booleans and other non-string scalars
+// (e.g. purge_probe_image: true) are ignored. A component without a
+// deps/C directory is an error so renames upstream fail the build.
+func ScanOnrampImages(root string, components []string) (*OnrampImageScan, error) {
+	images := map[string]bool{}
+	sources := map[string]map[string]bool{}
+	unresolved := map[string]bool{}
+
+	record := func(rel string) func(keyPath []string, n *yaml.Node) {
+		return func(keyPath []string, n *yaml.Node) {
+			loc := fmt.Sprintf("%s %s", rel, strings.Join(keyPath, "."))
+			ref, problem := onrampImageRef(n.Value)
+			if problem != "" {
+				unresolved[fmt.Sprintf("%s: %s image %q", loc, problem, n.Value)] = true
+				return
+			}
+			images[ref] = true
+			recordSource(ref, loc, sources)
+		}
+	}
+
+	for _, c := range components {
+		compDir := filepath.Join(root, "deps", c)
+		if info, err := os.Stat(compDir); err != nil || !info.IsDir() {
+			return nil, fmt.Errorf("onramp component %q: deps/%s not found in the OnRamp tree", c, c)
+		}
+		for _, sub := range []string{"defaults", "vars"} {
+			files, err := filepath.Glob(filepath.Join(compDir, "roles", "*", sub, "*"))
+			if err != nil {
+				return nil, err
+			}
+			sort.Strings(files)
+			for _, f := range files {
+				if !isYAMLFile(f) {
+					continue
+				}
+				doc, err := readYAMLDocument(f)
+				if err != nil {
+					return nil, err
+				}
+				rel, _ := filepath.Rel(root, f)
+				walkImageKeys(doc, nil, record(filepath.ToSlash(rel)))
+			}
+		}
+	}
+
+	varsFiles, err := filepath.Glob(filepath.Join(root, "vars", "main*.yml"))
+	if err != nil {
+		return nil, err
+	}
+	sort.Strings(varsFiles)
+	for _, f := range varsFiles {
+		base := filepath.Base(f)
+		if base != "main.yml" && !strings.HasPrefix(base, "main-") {
+			continue
+		}
+		doc, err := readYAMLDocument(f)
+		if err != nil {
+			return nil, err
+		}
+		rel, _ := filepath.Rel(root, f)
+		for _, c := range components {
+			if section := mappingValue(doc, c); section != nil {
+				walkImageKeys(section, []string{c}, record(filepath.ToSlash(rel)))
+			}
+		}
+	}
+
+	return &OnrampImageScan{
+		Images:     sortedKeys(images),
+		Sources:    sortedSourceMap(sources),
+		Unresolved: sortedKeys(unresolved),
+	}, nil
+}
+
+// readYAMLDocument parses a YAML file and returns its root content node
+// (nil for an empty document).
+func readYAMLDocument(path string) (*yaml.Node, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("reading %s: %w", path, err)
+	}
+	var root yaml.Node
+	if err := yaml.Unmarshal(data, &root); err != nil {
+		return nil, fmt.Errorf("parsing %s: %w", path, err)
+	}
+	if root.Kind == yaml.DocumentNode {
+		if len(root.Content) == 0 {
+			return nil, nil
+		}
+		return root.Content[0], nil
+	}
+	return &root, nil
+}
+
+// mappingValue returns the value of key in mapping node n, or nil.
+func mappingValue(n *yaml.Node, key string) *yaml.Node {
+	if n == nil || n.Kind != yaml.MappingNode {
+		return nil
+	}
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		if n.Content[i].Kind == yaml.ScalarNode && n.Content[i].Value == key {
+			return n.Content[i+1]
+		}
+	}
+	return nil
+}
+
+// walkImageKeys calls fn for every string scalar stored under a key named
+// "image" or ending in "_image", anywhere below n.
+func walkImageKeys(n *yaml.Node, path []string, fn func(keyPath []string, n *yaml.Node)) {
+	if n == nil {
+		return
+	}
+	switch n.Kind {
+	case yaml.MappingNode:
+		for i := 0; i+1 < len(n.Content); i += 2 {
+			k, v := n.Content[i], n.Content[i+1]
+			if k.Kind != yaml.ScalarNode {
+				continue
+			}
+			keyPath := append(append([]string{}, path...), k.Value)
+			if (k.Value == "image" || strings.HasSuffix(k.Value, "_image")) &&
+				v.Kind == yaml.ScalarNode && v.Tag == "!!str" {
+				fn(keyPath, v)
+				continue
+			}
+			walkImageKeys(v, keyPath, fn)
+		}
+	case yaml.SequenceNode:
+		for _, c := range n.Content {
+			walkImageKeys(c, path, fn)
+		}
+	}
+}
+
+// onrampImageRef validates and qualifies an image reference read from
+// OnRamp. It returns a non-empty problem when the value cannot be pinned
+// at build time.
+func onrampImageRef(raw string) (ref, problem string) {
+	v := strings.TrimSpace(raw)
+	if v == "" {
+		return "", "empty"
+	}
+	if isDynamicValue(v) {
+		resolved, ok := resolveJinjaDefault(v)
+		if !ok || resolved == "" || isDynamicValue(resolved) {
+			return "", "templated"
+		}
+		v = resolved
+	}
+	ref = qualifyImageRef(v)
+	if normalizeImageRef(ref) == "" {
+		return "", "malformed"
+	}
+	last := ref[strings.LastIndex(ref, "/")+1:]
+	if !strings.Contains(last, ":") && !strings.Contains(ref, "@") {
+		return "", "untagged"
+	}
+	return ref, ""
+}
+
+// qualifyImageRef expands Docker Hub shorthands the way the Docker CLI
+// does: "name:tag" → "docker.io/library/name:tag" and "org/name:tag" →
+// "docker.io/org/name:tag". References whose first segment is a registry
+// host (contains "." or ":", or is "localhost") are returned unchanged.
+func qualifyImageRef(ref string) string {
+	first, _, hasSlash := strings.Cut(ref, "/")
+	if !hasSlash {
+		return "docker.io/library/" + ref
+	}
+	if strings.ContainsAny(first, ".:") || first == "localhost" {
+		return ref
+	}
+	return "docker.io/" + ref
+}

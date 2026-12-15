@@ -30,6 +30,42 @@ type Manifest struct {
 	BundleSHA256  string        `json:"bundle_sha256"`
 	BuildInfo     BuildInfo     `json:"build_info"`
 	Components    ComponentList `json:"components"`
+	// Pins records where each version pin in the bundle came from. It
+	// is informational: the launcher installs from Components and does
+	// not read Pins. Empty on bundles built before the field existed.
+	Pins []PinRecord `json:"pins,omitempty"`
+}
+
+// Pin origins recorded in PinRecord.Origin.
+const (
+	// PinInherited marks a value taken from a lower layer (the
+	// aether-ops release or the OnRamp tree it pins).
+	PinInherited = "inherited"
+	// PinOverride marks a value the bundle spec sets in place of, or in
+	// the absence of, a lower layer's pin. Reason is always set.
+	PinOverride = "override"
+	// PinSpec marks a value the bundle spec adds itself, with no lower
+	// layer that could pin it.
+	PinSpec = "spec"
+)
+
+// PinRecord documents the provenance of one version pin.
+//
+// Name identifies the pinned item in spec terms, e.g. "onramp.ref",
+// "rke2.version", "helm_charts[sdcore-helm-charts].ref" or
+// "images[docker.io/aetherproject/ocudu:rel-1.1.0]". From names the
+// lower-layer source consulted, e.g. "aether-ops v1.0.7 versions.json
+// onramp.ref" or "onramp vars/main.yml k8s.rke2.version". For
+// overrides, Inherited holds the value the lower layer stated (empty
+// when it stated none) and Reason the justification declared in the
+// spec.
+type PinRecord struct {
+	Name      string `json:"name"`
+	Value     string `json:"value"`
+	Origin    string `json:"origin"`
+	From      string `json:"from,omitempty"`
+	Inherited string `json:"inherited,omitempty"`
+	Reason    string `json:"reason,omitempty"`
 }
 
 // BuildInfo records how and when the bundle was built.
