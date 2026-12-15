@@ -24,21 +24,19 @@ site:
         Rewrites files inside an existing bundle without re-running a full build — fast path for swapping aether-onramp configuration templates (SDR parameters, ZMQ ports, SD-Core values) without re-pulling images or APT packages.
       docs_url: https://aether-gui.github.io/docs/tools/patch-bundle
 releases:
-  - id: "2026-06-01-bundle-inspect"
-    published_at: "2026-06-01T20:00:00Z"
+  - id: "release-2026.12.15.1"
+    published_at: "2026-12-15T21:56:02Z"
     current: true
     bootstrap:
-      version: "2026.06.01.1"
-      path: "2026.06.01.1"
+      version: "2026.12.15.1"
+      path: "2026.12.15.1"
       filename: aether-ops-bootstrap
       source: ../dist/aether-ops-bootstrap
-      commit: "1e10a70"
+      commit: "1eecd51"
       release_summary: >-
-        Launcher v0.3.0 ships the new `inspect` subcommand plus the additive manifest provenance schema (AetherOpsSource, OnrampEntry.Patches). Bundle is rebuilt against aether-onramp v2.3.0 and sdcore-helm-charts v4.0.0 with airgap fixes for the onramp helm-version mismatch and the missing ocudu preflight image.
+        Launcher `inspect` now lists the bundle's version pins with where each came from, and shows any declared override with the value it replaces and its reason.
       release_notes:
-        - "`aether-ops-bootstrap inspect --bundle <path>` streams the in-bundle manifest from a tar.zst and pretty-prints version, build provenance, component pins, applied patches, and outer-archive integrity. `--json` re-emits the parsed manifest."
-        - Manifest schema additions are omitempty / no schema bump — older v2 bundles still parse and render with em-dash placeholders. AetherOpsEntry.Source records release/source/local provenance; OnrampEntry.Patches logs builtin / user / post-build patches with timestamps and SHA256.
-        - patch-bundle appends post-build PatchRecord entries to the manifest on each invocation.
+        - '`aether-ops-bootstrap inspect` prints a Pins section: each pin''s value, whether it was inherited or overridden, and its source.'
       security_artifacts:
         - kind: sbom
           filename: aether-ops-bootstrap.spdx.json
@@ -53,11 +51,84 @@ releases:
           filename: openvex.json
           source: ../security/vex/openvex.json
     bundle:
-      version: "2026.06.01.1"
-      path: "2026.06.01.1"
+      version: "2026.12.15.1"
+      path: "2026.12.15.1"
       filename: bundle.tar.zst
       source: ../dist/bundle.tar.zst
       sha256_source: ../dist/bundle.tar.zst.sha256
+      build_commit: "1eecd51"
+      release_summary: >-
+        Bundles aether-ops v1.0.8, which takes OnRamp network defaults from the interface roles and fronthaul port that aether-setup records. Pins are now inherited from aether-ops and OnRamp instead of being re-pinned in the bundle spec.
+      release_notes:
+        - 'aether-ops v1.0.8: OnRamp network defaults follow the interface roles in /etc/aether/network.conf and node-profile.conf, and the Benetel port defaults to the recorded fronthaul port.'
+        - 'OnRamp stays at 9a015eb, read from the aether-ops release''s versions.json; RKE2, Helm, chart and image versions are read from OnRamp at that commit.'
+        - 'The bundle spec pins only what the bundle adds; an override of an inherited pin requires a reason, and the manifest records every pin with its origin.'
+        - 'The build fails when an OnRamp key it inherits from is missing, rather than falling back to a default.'
+      components:
+        - name: aether-ops
+          version: v1.0.8
+        - name: mongodb-kubernetes
+          version: 1.15.0
+      security_artifacts:
+        - kind: sbom
+          filename: bundle.spdx.json
+          source: ../dist/sbom-bundle.spdx.json
+        - kind: grype
+          filename: bundle.grype.json
+          source: ../dist/grype-bundle.json
+        - kind: grype-table
+          filename: bundle.grype.txt
+          source: ../dist/grype-bundle.txt
+        - kind: image-sboms
+          filename: image-sboms.tar.gz
+          source: ../dist/image-sboms.tar.gz
+        - kind: image-grypes
+          filename: image-grypes.tar.gz
+          source: ../dist/image-grypes.tar.gz
+        - kind: vex
+          filename: openvex.json
+          source: ../security/vex/openvex.json
+    patch_tool:
+      version: "2026.12.15.1"
+      path: "2026.12.15.1"
+      filename: patch-bundle
+      source: ../dist/patch-bundle
+      build_commit: "1eecd51"
+      release_summary: >-
+        Rebuilt at the 2026.12.15.1 source revision; no functional change.
+      release_notes:
+        - 'Rebuilt alongside the 2026.12.15.1 bundle; no functional change.'
+  - id: "2026-06-01-bundle-inspect"
+    published_at: "2026-06-01T20:00:00Z"
+    bootstrap:
+      version: "2026.06.01.1"
+      path: "2026.06.01.1"
+      filename: aether-ops-bootstrap
+      commit: "1e10a70"
+      release_summary: >-
+        Launcher v0.3.0 ships the new `inspect` subcommand plus the additive manifest provenance schema (AetherOpsSource, OnrampEntry.Patches). Bundle is rebuilt against aether-onramp v2.3.0 and sdcore-helm-charts v4.0.0 with airgap fixes for the onramp helm-version mismatch and the missing ocudu preflight image.
+      release_notes:
+        - "`aether-ops-bootstrap inspect --bundle <path>` streams the in-bundle manifest from a tar.zst and pretty-prints version, build provenance, component pins, applied patches, and outer-archive integrity. `--json` re-emits the parsed manifest."
+        - Manifest schema additions are omitempty / no schema bump — older v2 bundles still parse and render with em-dash placeholders. AetherOpsEntry.Source records release/source/local provenance; OnrampEntry.Patches logs builtin / user / post-build patches with timestamps and SHA256.
+        - patch-bundle appends post-build PatchRecord entries to the manifest on each invocation.
+      security_artifacts:
+        - kind: sbom
+          filename: aether-ops-bootstrap.spdx.json
+          sha256: "4950d45dfffbeee2749a67eee348dcd7e1e22e2b56b7376bbff3a794361f5ecd"
+        - kind: grype
+          filename: aether-ops-bootstrap.grype.json
+          sha256: "72fc3487e0120ea78670b4f131607075e471b1e7c24fde389879f0d91b59dec2"
+        - kind: grype-table
+          filename: aether-ops-bootstrap.grype.txt
+          sha256: "f6bee4963c25acf61abb0b95db186afaecc6576f64f91dc154ad793add4a4cf0"
+        - kind: vex
+          filename: openvex.json
+          sha256: "087fd23f5e5fab87d38da83736fa8e92fef5d54c77aebd9092d779e0ee9bd4f8"
+      sha256: "99b9ef3e35f571ffbbf583d73fff3dd354b6e92a4fca17aed8a46fb15331308d"
+    bundle:
+      version: "2026.06.01.1"
+      path: "2026.06.01.1"
+      filename: bundle.tar.zst
       build_commit: "1e10a70"
       release_summary: >-
         aether-ops bumped to v0.2.3, aether-onramp pinned to the v2.3.0 release tag, sdcore-helm-charts pinned to v4.0.0, helm bumped to v3.21.0. Bundle now stamps k8s.helm.version into onramp's vars/main.yml at build time and ships ghcr.io/omec-project/pod-init:rel-1.2.2 so the ocudu gNB preflight passes in airgap.
@@ -82,33 +153,35 @@ releases:
       security_artifacts:
         - kind: sbom
           filename: bundle.spdx.json
-          source: ../dist/sbom-bundle.spdx.json
+          sha256: "0c5cf7ca7e3bd3298e4fee53cdee7e9169ecb4d20744dda43a8c50fefd8bc1a7"
         - kind: grype
           filename: bundle.grype.json
-          source: ../dist/grype-bundle.json
+          sha256: "c832976dc9b6a1cbdf8500d01d590f5ae376566353dc46887c6389d29e314df4"
         - kind: grype-table
           filename: bundle.grype.txt
-          source: ../dist/grype-bundle.txt
+          sha256: "74b92e8fe2de5aa2db8cd02b9a2bfa073c2a6adca3a02d008cbbd2e520ea3bf7"
         - kind: image-sboms
           filename: image-sboms.tar.gz
-          source: ../dist/image-sboms.tar.gz
+          sha256: "2ecb267eebbafd598d862803b87dc5c6349cb782e5700cb0342eb0aef24ed3d6"
         - kind: image-grypes
           filename: image-grypes.tar.gz
-          source: ../dist/image-grypes.tar.gz
+          sha256: "ddc95a498cc6dca06c4398a013ba08b4ec6a405a900f2dee7c3df75b6aae816b"
         - kind: vex
           filename: openvex.json
-          source: ../security/vex/openvex.json
+          sha256: "087fd23f5e5fab87d38da83736fa8e92fef5d54c77aebd9092d779e0ee9bd4f8"
+      sha256: "2586bf3a38250e232c61108a4a019d09200478e217ce776490cb6a92ea011a97"
     patch_tool:
       version: "2026.06.01.1"
       path: "2026.06.01.1"
       filename: patch-bundle
-      source: ../dist/patch-bundle
       build_commit: "1e10a70"
       release_summary: >-
         Rebuilt alongside the 2026.06.01.1 launcher and bundle. Now appends `post-build` PatchRecord entries (kind, target, applier, timestamp, SHA256) to the manifest on each invocation, so inspect can surface every patch ever applied to a bundle.
       release_notes:
         - Rebuilt alongside the 2026.06.01.1 launcher and bundle.
         - Each `patch-bundle` invocation now appends a `post-build` PatchRecord per applied patch into `manifest.components.onramp.patches`, with kind, target, applier, source description, RFC3339 timestamp, and post-patch SHA256.
+      sha256: "2eae07590b9e45b518a4abfa0fc2b66455b158bc64c2e0e0a99b5ad2447c2d85"
+    external: true
   - id: "2026-05-19-supply-chain-artifacts"
     published_at: "2026-05-20T00:09:00Z"
     external: true
@@ -189,100 +262,3 @@ releases:
         Rebuilt alongside the 2026.05.19.1 launcher and bundle.
       release_notes:
         - Rebuilt alongside the 2026.05.19.1 launcher and bundle.
-  - id: "2026-05-11-aether-ops-v0.2.0"
-    published_at: "2026-05-11T17:30:00Z"
-    bootstrap:
-      version: "2026.05.11.1"
-      path: "2026.05.11.1"
-      filename: aether-ops-bootstrap
-      commit: "d64127f"
-      release_summary: >-
-        Source-identical rebuild of the 2026.05.07.2 launcher, repackaged to ship alongside the new bundle. No behavior changes.
-      release_notes:
-        - Bootstrap unchanged source-wise from 2026.05.07.2; rebuilt to ship alongside the new bundle.
-        - Same apt-repo airgap install pipeline — apt-get install against /var/lib/aether-ops/apt-repo, with the persistent /etc/apt/sources.list.d/aether-bundle.list entry preserved for post-bootstrap operator-driven `apt install`.
-      sha256: "7ca63017bb98eeadd8a8a4ad1b09455ab70edb7466f5a0fdd79b5bd2d8c3c59e"
-    bundle:
-      version: "2026.05.11.1"
-      path: "2026.05.11.1"
-      filename: bundle.tar.zst
-      build_commit: "d64127f"
-      release_summary: >-
-        aether-ops bumped to v0.2.0. Breaking surface in the OnRamp components API and docs URLs; runtime catalog loading from <OnRampDir>/catalog/.
-      release_notes:
-        - Bundle rebuilt with aether-ops bumped to v0.2.0.
-        - OnRamp component catalog now loads at runtime from <OnRampDir>/catalog/ instead of an embedded snapshot. The pinned onramp ref 78f75c6a has catalog/ present so the daemon comes up fully — older onramp pins land in degraded mode.
-        - The aether-ops daemon stamps ansible_user/ansible_password into hosts.ini on Start() when /etc/aether-ops/onramp-password exists. The bootstrap launcher's setInventoryCredentials pass already writes those fields, so the daemon's pass is a no-op for bootstrap-installed hosts. Idempotent overlap is intentional.
-        - Breaking-change surface v0.1.x → v0.2.0 — "4gc" no longer appears in GET /api/v1/onramp/components, and component docs_url moves from /master/onramp/... to /onramp/... for the 12 remaining components.
-        - aether-onramp (78f75c6a), rke2 (v1.35.3+rke2r3), helm (v3.20.0), and sdcore-helm-charts (main) unchanged from 2026.05.07.2.
-      components:
-        - name: aether-ops
-          version: v0.2.0
-        - name: aether-onramp
-          commit: 78f75c6a415c2e8567cd8c976a322e8be3d33da2
-        - name: rke2
-          version: v1.35.3+rke2r3
-        - name: helm
-          version: v3.20.0
-        - name: sdcore-helm-charts
-          version: main
-      sha256: "3b09c56ea895b75ce8ae4e51a051f5ee720144fa1e4836678e64872337a18604"
-    patch_tool:
-      version: "2026.05.11.1"
-      path: "2026.05.11.1"
-      filename: patch-bundle
-      build_commit: "d64127f"
-      release_summary: >-
-        Rebuilt alongside the 2026.05.11.1 launcher and bundle. No functional changes.
-      release_notes:
-        - Patch tool rebuilt alongside the 2026.05.11.1 launcher and bundle. No functional changes.
-      sha256: "5f9569d0638b3c612c3c8a70ee683bf87d444024e6da5da223cb49b99fea503e"
-    external: true
-  - id: "2026-05-07-onramp-usb-bind-mount"
-    published_at: "2026-05-08T01:30:00Z"
-    external: true
-    bootstrap:
-      version: "2026.05.07.2"
-      path: "2026.05.07.2"
-      filename: aether-ops-bootstrap
-      sha256: "03613545bc33a02fce1f84a5c83b1a79f89e2185e314b5b6205177f7ef4a5209"
-      commit: "8669678"
-      release_summary: >-
-        Source-identical rebuild of the 2026.05.07.1 launcher, repackaged to ship alongside the new bundle.
-      release_notes:
-        - Bootstrap unchanged from 2026.05.07.1 source-wise; rebuilt to ship alongside the new bundle.
-        - Same apt-repo airgap install pipeline — apt-get install against /var/lib/aether-ops/apt-repo, with the persistent /etc/apt/sources.list.d/aether-bundle.list entry preserved for post-bootstrap operator-driven `apt install`.
-    bundle:
-      version: "2026.05.07.2"
-      path: "2026.05.07.2"
-      filename: bundle.tar.zst
-      sha256: "7d9a0212ed655fdef245685084988df9c87a08b8df04c907b10f8cbbd9b9a25f"
-      build_commit: "8669678"
-      release_summary: >-
-        Re-pinned aether-onramp at upstream 78f75c6a to pick up PR #213's USRP USB bind-mount fix, replacing the local udev workaround from 2026.05.06.1.
-      release_notes:
-        - Re-pinned aether-onramp at upstream 78f75c6a (current HEAD of opennetworkinglab/aether-onramp main), picking up PR #213.
-        - ocudu/gNB now bind-mounts /dev/bus/usb into the gNB docker container for USRP hot-plug visibility — upstream root-cause fix for the USRP USB access symptom the local udev workaround in 2026.05.06.1 papered over.
-        - With the bind-mount, libusb inside the container can see the host's USB tree and any hot-plug device-add events regardless of the host-side udev MODE on the device node.
-        - aether-ops v0.1.50, rke2 v1.35.3+rke2r3, helm v3.20.0 unchanged.
-      components:
-        - name: aether-ops
-          version: v0.1.50
-        - name: aether-onramp
-          commit: 78f75c6a415c2e8567cd8c976a322e8be3d33da2
-        - name: rke2
-          version: v1.35.3+rke2r3
-        - name: helm
-          version: v3.20.0
-        - name: sdcore-helm-charts
-          version: main
-    patch_tool:
-      version: "2026.05.07.2"
-      path: "2026.05.07.2"
-      filename: patch-bundle
-      sha256: "6ba45df841a7824673391b4ae21b70e070c27014788a7a3dd375a120e5c00368"
-      build_commit: "8669678"
-      release_summary: >-
-        Rebuilt alongside the 2026.05.07.2 launcher and bundle. No functional changes.
-      release_notes:
-        - Patch tool rebuilt alongside the 2026.05.07.2 launcher and bundle. No functional changes.
