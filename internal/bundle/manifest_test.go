@@ -517,3 +517,29 @@ func TestManifestWithoutPinsOmitsField(t *testing.T) {
 		t.Errorf("Parse without pins: %v", err)
 	}
 }
+
+func TestManifestEntriesRoundTrip(t *testing.T) {
+	m := &Manifest{
+		SchemaVersion: SchemaVersion,
+		Components: ComponentList{Manifests: []ManifestEntry{{
+			Name: "local-path-storage", URL: "https://example.com/v0.0.24/x.yaml", Version: "v0.0.24",
+			Path: "manifests/local-path-storage.yaml", SHA256: "aa", UpstreamSHA256: "bb", Size: 3,
+			Images: []string{"docker.io/library/busybox:1.37"},
+		}}},
+	}
+	path := filepath.Join(t.TempDir(), "manifest.json")
+	if err := Write(path, m); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Read(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := got.Components.ManifestByName("local-path-storage")
+	if e == nil || e.SHA256 != "aa" || e.Images[0] != "docker.io/library/busybox:1.37" {
+		t.Errorf("entry = %+v", e)
+	}
+	if got.Components.ManifestByName("missing") != nil {
+		t.Error("ManifestByName should return nil for an unknown name")
+	}
+}

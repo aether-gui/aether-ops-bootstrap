@@ -75,6 +75,7 @@ type ComponentList struct {
     AetherOps  *AetherOpsEntry             `json:"aether_ops,omitempty"`
     Onramp     *OnrampEntry                `json:"onramp,omitempty"`
     HelmCharts []HelmChartsEntry           `json:"helm_charts,omitempty"`
+    Manifests  []ManifestEntry             `json:"manifests,omitempty"`
     Images     *ImagesEntry                `json:"images,omitempty"`
     Templates  *TemplatesEntry             `json:"templates,omitempty"`
 }
@@ -108,10 +109,15 @@ value, empty when the lower layer stated none, and `reason` the declared
 justification), or `spec` (something only the bundle adds, such as the
 aether-ops version itself).
 
+Fetched manifests (see [`manifests`](./bundle-yaml-reference.md#manifests))
+add a `manifests[<name>].version` pin and a `manifests[<name>].sha256`
+pin whose `from` names the URL and the upstream file's hash.
+
 Image pins cover the final image set after `images.exclude`: OnRamp
-images and chart-extracted images are `inherited` (from the OnRamp
+images, manifest images and chart-extracted images are `inherited` (from the OnRamp
 locations or `helm chart <name> at <ref>`), and `images.extra` /
-`images.list` entries are `spec`. An image both OnRamp and the spec name
+`images.list` entries are `spec`. A manifest image whose tag comes from
+`image_tags` is an `override` of the untagged upstream reference. An image both OnRamp and the spec name
 keeps the OnRamp provenance.
 
 ## Schema version handling

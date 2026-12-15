@@ -78,7 +78,8 @@ This reads `bundle.yaml` and:
 2. Clones aether-onramp at that ref and resolves the pins inherited from
    it — RKE2 and Helm versions, chart refs, OnRamp container images (see
    [pin inheritance](./bundle-yaml-reference.md#pin-inheritance)) — then
-   applies the offline patches.
+   applies the offline patches, and fetches the `manifests` (e.g.
+   local-path-provisioner) at the versions OnRamp pins.
 3. Downloads RKE2 airgap artifacts, verifies SHA256 against the release's
    checksum file.
 4. Downloads Helm from `get.helm.sh`, verifies SHA256.

@@ -32,7 +32,15 @@ const (
 	mongoChartName   = "mongodb-kubernetes"
 	strimziChartName = "strimzi-kafka-operator"
 
-	lppManifestRel = "templates/operators/local-path-storage.yaml"
+	// lppManifestName is the bundled manifest (spec manifests[].name)
+	// holding local-path-provisioner, fetched at build time at the
+	// version OnRamp pins.
+	lppManifestName = "local-path-storage"
+
+	// lppStagedPath is where OnRamp's 5gc core role reads the
+	// local-path-provisioner manifest in airgap mode
+	// (core.mongodb.operator.lpp.local_manifest default).
+	lppStagedPath = "/var/lib/aether-ops/local-path-storage.yaml"
 )
 
 type Component struct {
@@ -58,6 +66,11 @@ func (c *Component) DesiredVersion(b *bundle.Manifest) string {
 	}
 	if len(parts) == 0 {
 		return ""
+	}
+	// A changed local-path-provisioner manifest re-runs the component
+	// so the newer manifest is staged and applied.
+	if lpp := b.Components.ManifestByName(lppManifestName); lpp != nil {
+		parts = append(parts, lpp.Name+"="+lpp.SHA256[:min(12, len(lpp.SHA256))])
 	}
 	return strings.Join(parts, ",")
 }
@@ -92,8 +105,8 @@ func (c *Component) Plan(current, desired string) (components.Plan, error) {
 	var actions []components.Action
 
 	// local-path-provisioner for MongoDB PVCs.
-	lppPath := filepath.Join(c.extractDir, lppManifestRel)
-	if _, err := os.Stat(lppPath); err == nil {
+	if lpp := c.manifest.Components.ManifestByName(lppManifestName); lpp != nil {
+		lppPath := filepath.Join(c.extractDir, lpp.Path)
 		actions = append(actions, components.Action{
 			Description: "install local-path-provisioner StorageClass",
 			Fn: func(ctx context.Context) error {
@@ -138,7 +151,7 @@ func applyLocalPathProvisioner(ctx context.Context, manifestPath string) error {
 	// Stage the manifest unconditionally so the OnRamp ansible role can
 	// find it on idempotent re-runs in airgap mode, even when the
 	// StorageClass already exists.
-	const stagedPath = "/var/lib/aether-ops/local-path-storage.yaml"
+	stagedPath := lppStagedPath
 	if err := os.MkdirAll(filepath.Dir(stagedPath), 0755); err != nil {
 		return fmt.Errorf("creating staging directory: %w", err)
 	}

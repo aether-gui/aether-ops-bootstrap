@@ -10,7 +10,9 @@ bundle_version: "2026.11.04.1"
 #   OnRamp vars/main.yml at that ref  → rke2.version, helm.version,
 #                                       sdcore-helm-charts ref
 #   OnRamp role defaults              → strimzi chart ref, the container
-#                                       images of images.onramp_components
+#                                       images of images.onramp_components,
+#                                       the local-path-provisioner version
+#   fetched manifests                 → their container images
 #
 # Setting an inherited field to a different value is an override: the
 # item must also carry `override_reason:`, or the build fails naming
@@ -180,6 +182,31 @@ helm_charts:
       onramp_file: deps/5gc/roles/core/defaults/main.yml
       key: core.kafka.operator.helm.chart_version
 
+# Kubernetes manifests fetched at build time and shipped in the bundle,
+# for manifests OnRamp applies from the internet when online. `url`
+# contains {version}; the version is inherited from the OnRamp value
+# `version_from` names (same fields as helm_charts ref_from). Setting
+# `version:` as well is an override and needs `override_reason:`.
+#
+# Every image in a fetched manifest must be tagged so it can be bundled.
+# `image_tags` pins untagged references by rewriting the shipped
+# manifest; each entry is an override of upstream and needs a reason.
+# The manifest's images join the bundle image set (images.auto_extract).
+manifests:
+  # local-path-provisioner supplies the default StorageClass MongoDB PVCs
+  # need. OnRamp's 5gc core role applies this URL online and, in airgap
+  # mode, the copy bootstrap stages at
+  # /var/lib/aether-ops/local-path-storage.yaml.
+  - name: local-path-storage
+    url: "https://raw.githubusercontent.com/rancher/local-path-provisioner/{version}/deploy/local-path-storage.yaml"
+    version_from:
+      onramp_file: deps/5gc/roles/core/defaults/main.yml
+      key: core.mongodb.operator.lpp.version
+    image_tags:
+      - image: busybox
+        tag: "1.37"
+        override_reason: "upstream helper pod image is untagged (latest), which cannot be resolved offline"
+
 # Container images to pre-pull and stage for RKE2's airgap image loader.
 # When auto_extract is true, the builder scans the cloned helm charts for
 # image references and unions them with `extra`. When false, only `list`
@@ -205,11 +232,6 @@ images:
     # Strimzi Kafka Operator images (sdcore v6.x).
     - quay.io/strimzi/operator:1.3.0
     - quay.io/strimzi/kafka:1.3.0-kafka-4.3.1
-    # local-path-provisioner provides the default StorageClass that
-    # MongoDB PVCs require. Onramp applies from a remote URL online
-    # and from a local manifest in airgap mode.
-    - docker.io/rancher/local-path-provisioner:v0.0.24
-    - docker.io/library/busybox:1.37
   exclude:
     # Legacy Docker v1 manifest; go-containerregistry cannot pull these.
     # Dependent services should be pointed at a newer image, or this entry

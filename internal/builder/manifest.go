@@ -20,6 +20,7 @@ type ManifestInputs struct {
 	Templates        *bundle.TemplatesEntry
 	Onramp           *bundle.OnrampEntry
 	HelmCharts       []bundle.HelmChartsEntry
+	Manifests        []bundle.ManifestEntry
 	Images           *bundle.ImagesEntry
 	Pins             []bundle.PinRecord
 }
@@ -69,6 +70,9 @@ func BuildManifest(spec *bundle.Spec, gitSHA string, in ManifestInputs) *bundle.
 	}
 	if len(in.HelmCharts) > 0 {
 		m.Components.HelmCharts = in.HelmCharts
+	}
+	if len(in.Manifests) > 0 {
+		m.Components.Manifests = in.Manifests
 	}
 	if in.Images != nil && len(in.Images.Images) > 0 {
 		m.Components.Images = in.Images

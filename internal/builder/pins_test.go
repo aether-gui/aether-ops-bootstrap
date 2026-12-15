@@ -317,6 +317,8 @@ core:
     operator:
       helm:
         chart_version: ""   # empty = latest
+      lpp:
+        version: v0.0.24
   kafka:
     operator:
       helm:
@@ -538,5 +540,52 @@ func TestResolveOnrampPinsAbsentKeyIsError(t *testing.T) {
 	_, err = ResolveOnrampPins(spec, dir)
 	if err == nil || !strings.Contains(err.Error(), "vars/main.yml") || !strings.Contains(err.Error(), "k8s.rke2.version") {
 		t.Fatalf("expected absent k8s.rke2.version error, got %v", err)
+	}
+}
+
+func lppManifestSpec() bundle.ManifestSpec {
+	return bundle.ManifestSpec{
+		Name: "local-path-storage",
+		URL:  "https://example.com/{version}/local-path-storage.yaml",
+		VersionFrom: &bundle.OnrampValueRef{
+			OnrampFile: "deps/5gc/roles/core/defaults/main.yml",
+			Key:        "core.mongodb.operator.lpp.version",
+		},
+	}
+}
+
+func TestResolveOnrampPinsManifestVersion(t *testing.T) {
+	dir := onrampPinFixture(t)
+	spec := &bundle.Spec{Onramp: &bundle.OnrampSpec{}, Manifests: []bundle.ManifestSpec{lppManifestSpec()}}
+	recs, err := ResolveOnrampPins(spec, dir)
+	if err != nil {
+		t.Fatalf("ResolveOnrampPins: %v", err)
+	}
+	if spec.Manifests[0].Version != "v0.0.24" {
+		t.Errorf("version = %q", spec.Manifests[0].Version)
+	}
+	if len(recs) != 1 || recs[0].Name != "manifests[local-path-storage].version" || recs[0].Origin != bundle.PinInherited {
+		t.Errorf("records = %+v", recs)
+	}
+
+	m := lppManifestSpec()
+	m.Version = "v0.0.30"
+	spec = &bundle.Spec{Onramp: &bundle.OnrampSpec{}, Manifests: []bundle.ManifestSpec{m}}
+	if _, err := ResolveOnrampPins(spec, dir); err == nil || !strings.Contains(err.Error(), "manifests[local-path-storage].override_reason") {
+		t.Fatalf("expected override error, got %v", err)
+	}
+
+	m.OverrideReason = "needs a fix from v0.0.30"
+	spec = &bundle.Spec{Onramp: &bundle.OnrampSpec{}, Manifests: []bundle.ManifestSpec{m}}
+	recs, err = ResolveOnrampPins(spec, dir)
+	if err != nil || recs[0].Origin != bundle.PinOverride || recs[0].Inherited != "v0.0.24" {
+		t.Fatalf("override with reason: %+v, %v", recs, err)
+	}
+
+	m = lppManifestSpec()
+	m.VersionFrom.Key = "core.mongodb.operator.lpp.verison"
+	spec = &bundle.Spec{Onramp: &bundle.OnrampSpec{}, Manifests: []bundle.ManifestSpec{m}}
+	if _, err := ResolveOnrampPins(spec, dir); err == nil || !strings.Contains(err.Error(), "lpp.verison") {
+		t.Fatalf("expected absent key error, got %v", err)
 	}
 }

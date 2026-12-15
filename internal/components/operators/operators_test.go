@@ -101,3 +101,49 @@ func TestPlan_NoOp_SameVersion(t *testing.T) {
 		t.Error("expected NoOp when current == desired")
 	}
 }
+
+func lppBundle() *bundle.Manifest {
+	return &bundle.Manifest{
+		Components: bundle.ComponentList{
+			HelmCharts: []bundle.HelmChartsEntry{
+				{Name: "mongodb-kubernetes", ResolvedSHA: "aaa111bbb222ccc333"},
+			},
+			Manifests: []bundle.ManifestEntry{
+				{Name: "local-path-storage", Path: "manifests/local-path-storage.yaml", SHA256: "9d65ec999349f21f49"},
+			},
+		},
+	}
+}
+
+func TestDesiredVersion_IncludesLocalPathManifest(t *testing.T) {
+	m := lppBundle()
+	c := New("/tmp/extract", m)
+	want := "mongodb-kubernetes=aaa111bbb222,local-path-storage=9d65ec999349"
+	if got := c.DesiredVersion(m); got != want {
+		t.Errorf("DesiredVersion = %q, want %q", got, want)
+	}
+}
+
+func TestPlan_LocalPathFromBundledManifest(t *testing.T) {
+	c := New("/tmp/extract", lppBundle())
+	plan, err := c.Plan("", "x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plan.NoOp || len(plan.Actions) != 2 || plan.Actions[0].Description != "install local-path-provisioner StorageClass" {
+		t.Errorf("plan = %+v", plan)
+	}
+
+	// Without a bundled manifest there is nothing to stage or apply.
+	m := lppBundle()
+	m.Components.Manifests = nil
+	plan, err = New("/tmp/extract", m).Plan("", "x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range plan.Actions {
+		if a.Description == "install local-path-provisioner StorageClass" {
+			t.Error("unexpected local-path-provisioner action without a bundled manifest")
+		}
+	}
+}

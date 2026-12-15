@@ -73,6 +73,14 @@ func TestParseSpec(t *testing.T) {
 	if s.Images == nil || len(s.Images.OnrampComponents) == 0 {
 		t.Error("images.onramp_components should select OnRamp components")
 	}
+	if len(s.Manifests) != 1 || s.Manifests[0].Name != "local-path-storage" || s.Manifests[0].VersionFrom == nil || s.Manifests[0].Version != "" {
+		t.Errorf("Manifests = %+v, want local-path-storage with an inherited version", s.Manifests)
+	}
+	for _, ref := range s.Images.Extra {
+		if strings.Contains(ref, "local-path-provisioner") || strings.Contains(ref, "busybox") {
+			t.Errorf("images.extra still hand-lists %s; it comes from the local-path-storage manifest", ref)
+		}
+	}
 	if err := ValidateSpec(s); err != nil {
 		t.Errorf("canonical spec fails validation: %v", err)
 	}
@@ -914,5 +922,63 @@ func TestValidateSpecInheritance(t *testing.T) {
 				t.Fatalf("error = %v, want containing %q", err, tt.wantErr)
 			}
 		})
+	}
+}
+
+func TestValidateSpecManifests(t *testing.T) {
+	good := func() ManifestSpec {
+		return ManifestSpec{
+			Name:        "local-path-storage",
+			URL:         "https://example.com/{version}/x.yaml",
+			VersionFrom: &OnrampValueRef{OnrampFile: "deps/5gc/roles/core/defaults/main.yml", Key: "core.mongodb.operator.lpp.version"},
+			ImageTags:   []ImageTagSpec{{Image: "busybox", Tag: "1.37", OverrideReason: "untagged upstream"}},
+		}
+	}
+	tests := []struct {
+		name    string
+		mod     func(*Spec, *ManifestSpec)
+		wantErr string
+	}{
+		{"valid", func(*Spec, *ManifestSpec) {}, ""},
+		{"explicit version without onramp source", func(s *Spec, m *ManifestSpec) { m.VersionFrom, m.Version = nil, "v1" }, ""},
+		{"no version at all", func(s *Spec, m *ManifestSpec) { m.VersionFrom = nil }, "needs version or version_from"},
+		{"bad name", func(s *Spec, m *ManifestSpec) { m.Name = "../x" }, "simple file name"},
+		{"http url", func(s *Spec, m *ManifestSpec) { m.URL = "http://example.com/{version}" }, "https://"},
+		{"url without placeholder", func(s *Spec, m *ManifestSpec) { m.URL = "https://example.com/x.yaml" }, "{version}"},
+		{"version_from needs onramp", func(s *Spec, m *ManifestSpec) { s.Onramp = nil }, "requires an onramp section"},
+		{"reason without version", func(s *Spec, m *ManifestSpec) { m.OverrideReason = "x" }, "needs the overriding version"},
+		{"reason without version_from", func(s *Spec, m *ManifestSpec) {
+			m.VersionFrom, m.Version, m.OverrideReason = nil, "v1", "x"
+		}, "only meaningful with version_from"},
+		{"image tag without reason", func(s *Spec, m *ManifestSpec) { m.ImageTags[0].OverrideReason = "" }, "override_reason is required"},
+		{"image tag not bare", func(s *Spec, m *ManifestSpec) { m.ImageTags[0].Tag = "busybox:1.37" }, "bare tag"},
+		{"image tag duplicate", func(s *Spec, m *ManifestSpec) { m.ImageTags = append(m.ImageTags, m.ImageTags[0]) }, "duplicated"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := inheritingSpec()
+			m := good()
+			tt.mod(s, &m)
+			s.Manifests = []ManifestSpec{m}
+			err := ValidateSpec(s)
+			if tt.wantErr == "" {
+				if err != nil {
+					t.Fatalf("unexpected error: %v", err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+				t.Fatalf("error = %v, want containing %q", err, tt.wantErr)
+			}
+		})
+	}
+
+	s := inheritingSpec()
+	s.Manifests = []ManifestSpec{good(), good()}
+	if err := ValidateSpec(s); err == nil || !strings.Contains(err.Error(), "duplicated") {
+		t.Errorf("duplicate manifest names: %v", err)
+	}
+	if got := good().RenderURL("v0.0.24"); got != "https://example.com/v0.0.24/x.yaml" {
+		t.Errorf("RenderURL = %q", got)
 	}
 }

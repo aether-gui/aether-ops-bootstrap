@@ -270,3 +270,23 @@ func TestInspectTextPins(t *testing.T) {
 		}
 	}
 }
+
+func TestInspectTextManifests(t *testing.T) {
+	m := &bundle.Manifest{
+		SchemaVersion: bundle.SchemaVersion,
+		BundleVersion: "2026.12.15.2",
+		Components: bundle.ComponentList{Manifests: []bundle.ManifestEntry{{
+			Name: "local-path-storage", Version: "v0.0.24", SHA256: "9d65ec999349f21f4974",
+			Images: []string{"a", "b"},
+		}}},
+	}
+	buf := &bytes.Buffer{}
+	if err := Inspect(InspectOpts{BundlePath: makeBundle(t, m), Out: buf}); err != nil {
+		t.Fatalf("Inspect: %v", err)
+	}
+	for _, want := range []string{"manifests/local-path-storage", "version: v0.0.24", "sha: 9d65ec999349", "images: 2"} {
+		if !strings.Contains(buf.String(), want) {
+			t.Errorf("output missing %q:\n%s", want, buf.String())
+		}
+	}
+}
