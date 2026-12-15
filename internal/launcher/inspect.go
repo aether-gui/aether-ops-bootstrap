@@ -222,6 +222,10 @@ func renderComponents(w io.Writer, m *bundle.Manifest) {
 		fmt.Fprintf(tw, "  helm-charts/%s\tref: %s\tsha: %s  tree: %s\n",
 			hc.Name, display(hc.Ref), shortHash(hc.ResolvedSHA), shortHash(hc.TreeSHA256))
 	}
+	for _, mf := range m.Components.Manifests {
+		fmt.Fprintf(tw, "  manifests/%s\tversion: %s\tsha: %s  images: %d\n",
+			mf.Name, display(mf.Version), shortHash(mf.SHA256), len(mf.Images))
+	}
 }
 
 // formatAetherOpsSource renders the provenance one-liner shown on the

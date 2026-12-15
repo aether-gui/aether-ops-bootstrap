@@ -390,5 +390,22 @@ func ResolveOnrampPins(spec *bundle.Spec, onrampDir string) ([]bundle.PinRecord,
 		hc.Ref = v
 	}
 
+	for i := range spec.Manifests {
+		m := &spec.Manifests[i]
+		name := fmt.Sprintf("manifests[%s].version", m.Name)
+		if m.VersionFrom == nil {
+			records = append(records, bundle.PinRecord{Name: name, Value: m.Version, Origin: bundle.PinSpec})
+			continue
+		}
+		v, err := fromOnramp(pinInput{
+			Name: name, Field: name, ReasonField: fmt.Sprintf("manifests[%s].override_reason", m.Name),
+			Explicit: m.Version, Reason: m.OverrideReason,
+		}, *m.VersionFrom)
+		if err != nil {
+			return nil, err
+		}
+		m.Version = v
+	}
+
 	return records, nil
 }

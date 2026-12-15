@@ -83,7 +83,7 @@ releases:
 `
 
 // minimalSpec is enough of specs/bundle.yaml for buildComponentsNode.
-const minimalSpec = `schema_version: 2
+const minimalSpec = `schema_version: 3
 bundle_version: "2026.05.11.1"
 
 ubuntu:

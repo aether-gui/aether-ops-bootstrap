@@ -62,6 +62,7 @@ type Spec struct {
 	AetherOps     *AetherOpsSpec   `yaml:"aether_ops,omitempty"`
 	Onramp        *OnrampSpec      `yaml:"onramp,omitempty"`
 	HelmCharts    []HelmChartsSpec `yaml:"helm_charts,omitempty"`
+	Manifests     []ManifestSpec   `yaml:"manifests,omitempty"`
 	Images        *ImagesSpec      `yaml:"images,omitempty"`
 	TemplatesDir  string           `yaml:"templates_dir"`
 }
@@ -168,6 +169,45 @@ type HelmChartsSpec struct {
 	Ref            string          `yaml:"ref,omitempty"`             // branch, tag, or SHA; defaults to remote HEAD
 	RefFrom        *OnrampValueRef `yaml:"ref_from,omitempty"`        // OnRamp value the ref is inherited from
 	OverrideReason string          `yaml:"override_reason,omitempty"` // required when Ref overrides RefFrom
+}
+
+// ManifestSpec declares a Kubernetes manifest fetched from a URL at build
+// time and shipped in the bundle, for manifests OnRamp applies from the
+// internet when online.
+//
+// URL contains the placeholder "{version}", replaced with the resolved
+// version. The version is inherited from the OnRamp value VersionFrom
+// names; setting Version as well is an override when it differs and
+// requires OverrideReason.
+//
+// Every image reference in the fetched manifest must carry a tag or
+// digest so it can be bundled. ImageTags pins untagged references; each
+// entry is an override of the upstream manifest and needs a reason.
+type ManifestSpec struct {
+	Name           string          `yaml:"name"`                      // identifier; bundled as manifests/<name>.yaml
+	URL            string          `yaml:"url"`                       // https URL containing {version}
+	Version        string          `yaml:"version,omitempty"`         // overrides the inherited version
+	VersionFrom    *OnrampValueRef `yaml:"version_from,omitempty"`    // OnRamp value the version is inherited from
+	OverrideReason string          `yaml:"override_reason,omitempty"` // required when Version overrides VersionFrom
+	ImageTags      []ImageTagSpec  `yaml:"image_tags,omitempty"`      // tags for untagged image references
+}
+
+// ImageTagSpec pins an untagged image reference in a fetched manifest.
+// Image is the reference as written in the manifest (e.g. "busybox");
+// the staged manifest is rewritten to Image:Tag.
+type ImageTagSpec struct {
+	Image          string `yaml:"image"`
+	Tag            string `yaml:"tag"`
+	OverrideReason string `yaml:"override_reason"`
+}
+
+// ManifestVersionPlaceholder is the token ManifestSpec.URL replaces with
+// the resolved version.
+const ManifestVersionPlaceholder = "{version}"
+
+// RenderURL returns URL with the version substituted.
+func (m ManifestSpec) RenderURL(version string) string {
+	return strings.ReplaceAll(m.URL, ManifestVersionPlaceholder, version)
 }
 
 // OnrampValueRef names a scalar value inside the bundled OnRamp tree and
@@ -461,6 +501,59 @@ func ValidateSpec(s *Spec) error {
 		}
 		if hc.OverrideReason != "" && hc.Ref == "" {
 			return fmt.Errorf("helm_charts[%d].override_reason is set but helm_charts[%d].ref is not; an override needs the overriding ref", i, i)
+		}
+	}
+
+	manifestNames := map[string]bool{}
+	for i, m := range s.Manifests {
+		field := fmt.Sprintf("manifests[%d]", i)
+		if !validOnrampComponent.MatchString(m.Name) {
+			return fmt.Errorf("%s.name %q must be a simple file name", field, m.Name)
+		}
+		if manifestNames[m.Name] {
+			return fmt.Errorf("%s.name %q is duplicated", field, m.Name)
+		}
+		manifestNames[m.Name] = true
+		if !strings.HasPrefix(m.URL, "https://") {
+			return fmt.Errorf("%s.url %q must be an https:// URL", field, m.URL)
+		}
+		if !strings.Contains(m.URL, ManifestVersionPlaceholder) {
+			return fmt.Errorf("%s.url %q must contain %s", field, m.URL, ManifestVersionPlaceholder)
+		}
+		if m.VersionFrom != nil {
+			if err := validateOnrampValueRef(*m.VersionFrom, field+".version_from"); err != nil {
+				return err
+			}
+			if s.Onramp == nil {
+				return fmt.Errorf("%s.version_from requires an onramp section", field)
+			}
+		} else {
+			if m.Version == "" {
+				return fmt.Errorf("%s needs version or version_from", field)
+			}
+			if m.OverrideReason != "" {
+				return fmt.Errorf("%s.override_reason is only meaningful with version_from (there is no inherited version to override)", field)
+			}
+		}
+		if m.OverrideReason != "" && m.Version == "" {
+			return fmt.Errorf("%s.override_reason is set but %s.version is not; an override needs the overriding version", field, field)
+		}
+		seenTags := map[string]bool{}
+		for j, t := range m.ImageTags {
+			tf := fmt.Sprintf("%s.image_tags[%d]", field, j)
+			if t.Image == "" || t.Tag == "" {
+				return fmt.Errorf("%s needs image and tag", tf)
+			}
+			if strings.ContainsAny(t.Tag, ":@/ ") {
+				return fmt.Errorf("%s.tag %q must be a bare tag", tf, t.Tag)
+			}
+			if t.OverrideReason == "" {
+				return fmt.Errorf("%s.override_reason is required: a tag the upstream manifest does not state is an override", tf)
+			}
+			if seenTags[t.Image] {
+				return fmt.Errorf("%s.image %q is duplicated", tf, t.Image)
+			}
+			seenTags[t.Image] = true
 		}
 	}
 

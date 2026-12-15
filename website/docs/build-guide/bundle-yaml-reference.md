@@ -25,6 +25,8 @@ and the builder fills them in at build time:
 | `helm.version` | OnRamp `vars/main.yml` `k8s.helm.version` |
 | `helm_charts[].ref` with `ref_from` | the OnRamp value `ref_from` names |
 | images of `images.onramp_components` | OnRamp role defaults/vars and `vars/main*.yml` |
+| `manifests[].version` with `version_from` | the OnRamp value `version_from` names |
+| images of fetched `manifests` | the fetched manifest at that version |
 
 **Overrides.** Setting an inherited field to a value that differs from
 the inherited one is an override. The item must then also carry
@@ -56,9 +58,10 @@ To see the resolved pins without building, run:
 
 `--resolve-only` reads the aether-ops pins, clones OnRamp, resolves every
 pin and the image set, prints them, and exits without fetching RKE2,
-Helm, `.deb`s, wheels, charts or images. The image set it prints is what
-the build bundles — OnRamp images plus `images.extra` (or `images.list`),
-minus `images.exclude` — except for images extracted from
+Helm, `.deb`s, wheels, charts or images. It does fetch the (small)
+`manifests` to list their URL, hash and images. The image set it prints
+is what the build bundles — OnRamp and manifest images plus
+`images.extra` (or `images.list`), minus `images.exclude` — except for images extracted from
 `helm_charts`, which need the charts cloned and are resolved and
 recorded at build time. For a source-built
 aether-ops (`aether_ops.ref`) it clones the repo and renders
@@ -68,7 +71,7 @@ building it.
 ## Minimal example
 
 ```yaml
-schema_version: 1
+schema_version: 3
 bundle_version: "2026.04.1"
 
 ubuntu:
@@ -104,7 +107,7 @@ and the RKE2 and Helm versions from OnRamp's `vars/main.yml` at that ref.
 
 | Field | Required | Description |
 |---|---|---|
-| `schema_version` | yes | Spec schema version. Must be `1` for 0.1.x. |
+| `schema_version` | yes | Spec schema version. Must match the builder's schema version (currently `3`). |
 | `bundle_version` | yes | Calver string (e.g. `2026.04.1`). Written into the manifest. |
 | `ubuntu` | yes | Ubuntu suite/arch targets for `.deb` resolution. |
 | `debs` | no | Top-level `.deb` packages to vendor. Transitive deps resolved automatically. |
@@ -365,6 +368,55 @@ required. An absent key or file fails the build even when `ref` and
 rename or a misspelled `key` surfaces immediately instead of passing as
 "unpinned". The same applies to the `vars/main.yml` keys that `rke2` and
 `helm` inherit from.
+
+### `manifests`
+
+```yaml
+manifests:
+  - name: local-path-storage
+    url: "https://raw.githubusercontent.com/rancher/local-path-provisioner/{version}/deploy/local-path-storage.yaml"
+    version_from:
+      onramp_file: deps/5gc/roles/core/defaults/main.yml
+      key: core.mongodb.operator.lpp.version
+    # version: v0.0.30          # override; needs override_reason
+    image_tags:
+      - image: busybox
+        tag: "1.37"
+        override_reason: "upstream helper pod image is untagged (latest), which cannot be resolved offline"
+```
+
+Kubernetes manifests OnRamp applies from the internet when online are
+fetched at build time, at the version OnRamp pins, and shipped as
+`manifests/<name>.yaml` in the bundle.
+
+| Field | Description |
+|---|---|
+| `name` | Identifier and file name in the bundle. |
+| `url` | `https://` URL containing `{version}`. |
+| `version_from` | OnRamp value the version is inherited from (same fields as `helm_charts[].ref_from`; `format` applies to the version). |
+| `version` | Explicit version. Without `version_from` it is the bundle's own pin; with it, an override that needs `override_reason`. |
+| `override_reason` | Why `version` differs from the inherited one. |
+| `image_tags` | Tags for untagged image references in the manifest. Each needs `override_reason`. |
+
+Every image reference in the fetched manifest — `image:` fields and the
+YAML documents embedded in ConfigMap data (local-path-provisioner's
+`helperPod.yaml`) — must carry a tag or digest, since an untagged image
+means "latest" and cannot be resolved offline. An untagged reference
+without an `image_tags` entry fails the build; so does an `image_tags`
+entry whose image the manifest no longer references untagged. Matching
+`image:` lines are rewritten in the shipped copy; the rest of the file
+stays byte for byte as upstream.
+
+With `images.auto_extract: true` the manifest's images join the bundle
+image set. Their pins are `inherited` from the manifest, or `override`
+for tags supplied by `image_tags`. The manifest entry in `manifest.json`
+records the URL, version, the SHA256 of the shipped file and of the
+upstream file, and the images.
+
+The launcher's operators component installs local-path-provisioner from
+the `local-path-storage` manifest and stages it at
+`/var/lib/aether-ops/local-path-storage.yaml`, where OnRamp's 5gc core
+role reads it in airgap mode.
 
 ### `images`
 

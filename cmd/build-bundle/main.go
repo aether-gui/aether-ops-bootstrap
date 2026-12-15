@@ -168,6 +168,22 @@ func buildOne(specPath, outputPath, lockPath string) error {
 	}
 	pins = append(pins, onrampPins...)
 
+	// Fetch the Kubernetes manifests OnRamp would apply from the
+	// internet when online, at the versions just resolved. They are a
+	// few KB each, so resolve-only fetches them too to list their images.
+	var fetchedManifests []*builder.FetchedManifest
+	var manifestEntries []bundle.ManifestEntry
+	for _, ms := range spec.Manifests {
+		fm, err := builder.FetchManifest(ctx, dl, ms, stageDir)
+		if err != nil {
+			return err
+		}
+		log.Printf("manifest %s %s fetched from %s (%d images)", fm.Entry.Name, fm.Entry.Version, fm.Entry.URL, len(fm.Images))
+		fetchedManifests = append(fetchedManifests, fm)
+		manifestEntries = append(manifestEntries, fm.Entry)
+		pins = append(pins, builder.ManifestPins(fm)...)
+	}
+
 	if onrampCheckout != nil {
 		// specDir lets Finalize resolve relative `source:` paths in
 		// onramp.patches against the directory of the spec file.
@@ -223,7 +239,7 @@ func buildOne(specPath, outputPath, lockPath string) error {
 		// covers OnRamp images and images.extra/list minus
 		// images.exclude; chart-extracted images are added at build time.
 		if spec.Images != nil {
-			refs, prov, err := resolveImageRefs(spec.Images, nil, stageDir, onrampImages)
+			refs, prov, err := resolveImageRefs(spec.Images, nil, stageDir, onrampImages, fetchedManifests)
 			if err != nil {
 				return err
 			}
@@ -379,7 +395,7 @@ func buildOne(specPath, outputPath, lockPath string) error {
 	// Resolve the set of container images to include in the bundle.
 	var imagesEntry *bundle.ImagesEntry
 	if spec.Images != nil {
-		refs, prov, err := resolveImageRefs(spec.Images, helmChartsEntries, stageDir, onrampImages)
+		refs, prov, err := resolveImageRefs(spec.Images, helmChartsEntries, stageDir, onrampImages, fetchedManifests)
 		if err != nil {
 			return err
 		}
@@ -418,6 +434,7 @@ func buildOne(specPath, outputPath, lockPath string) error {
 		Templates:        templatesEntry,
 		Onramp:           onrampEntry,
 		HelmCharts:       helmChartsEntries,
+		Manifests:        manifestEntries,
 		Images:           imagesEntry,
 		Pins:             pins,
 	})
@@ -670,8 +687,10 @@ func logBuildSummary(
 
 // imageOrigin is the provenance of one resolved image reference.
 type imageOrigin struct {
-	Origin string // bundle.PinInherited or bundle.PinSpec
-	From   string
+	Origin    string // bundle.PinInherited, bundle.PinOverride or bundle.PinSpec
+	From      string
+	Inherited string // for overrides: the value the lower layer stated
+	Reason    string // for overrides: the declared reason
 }
 
 // resolveImageRefs computes the final set of image references to pull
@@ -683,10 +702,14 @@ type imageOrigin struct {
 // removed — useful for skipping images that cannot be pulled (for
 // example, legacy Docker v1 manifests).
 //
+// Images used by fetched manifests (manifests may be nil) are added in
+// auto_extract mode too.
+//
 // The returned map gives the provenance of every returned reference.
 // An image named by several sources keeps the most specific lower-layer
-// origin: OnRamp, then a chart, then the spec itself.
-func resolveImageRefs(spec *bundle.ImagesSpec, charts []bundle.HelmChartsEntry, stageDir string, onramp *builder.OnrampImageScan) ([]string, map[string]imageOrigin, error) {
+// origin: OnRamp, then a fetched manifest, then a chart, then the spec
+// itself.
+func resolveImageRefs(spec *bundle.ImagesSpec, charts []bundle.HelmChartsEntry, stageDir string, onramp *builder.OnrampImageScan, manifests []*builder.FetchedManifest) ([]string, map[string]imageOrigin, error) {
 	var refs []string
 	prov := map[string]imageOrigin{}
 	add := func(ref string, o imageOrigin) {
@@ -698,9 +721,19 @@ func resolveImageRefs(spec *bundle.ImagesSpec, charts []bundle.HelmChartsEntry, 
 	if spec.AutoExtract {
 		if onramp != nil {
 			for _, ref := range onramp.Images {
-				add(ref, imageOrigin{bundle.PinInherited, "onramp " + strings.Join(onramp.Sources[ref], "; ")})
+				add(ref, imageOrigin{Origin: bundle.PinInherited, From: "onramp " + strings.Join(onramp.Sources[ref], "; ")})
 			}
 			warnExtraShadowsOnramp(spec.Extra, onramp.Images)
+		}
+		for _, fm := range manifests {
+			for _, img := range fm.Images {
+				from := fmt.Sprintf("manifest %s %s: %s", fm.Entry.Name, fm.Entry.Version, strings.Join(img.Location, "; "))
+				o := imageOrigin{Origin: bundle.PinInherited, From: from}
+				if img.Tag != nil {
+					o = imageOrigin{Origin: bundle.PinOverride, From: from, Inherited: img.Tag.Image + " (untagged)", Reason: img.Tag.OverrideReason}
+				}
+				add(img.Ref, o)
+			}
 		}
 		for _, hc := range charts {
 			chartDir := filepath.Join(stageDir, hc.Path)
@@ -710,15 +743,15 @@ func resolveImageRefs(spec *bundle.ImagesSpec, charts []bundle.HelmChartsEntry, 
 			}
 			log.Printf("extracted %d image refs from chart %q", len(extracted), hc.Name)
 			for _, ref := range extracted {
-				add(ref, imageOrigin{bundle.PinInherited, fmt.Sprintf("helm chart %s at %s", hc.Name, chartRefLabel(hc.Ref))})
+				add(ref, imageOrigin{Origin: bundle.PinInherited, From: fmt.Sprintf("helm chart %s at %s", hc.Name, chartRefLabel(hc.Ref))})
 			}
 		}
 		for _, ref := range spec.Extra {
-			add(ref, imageOrigin{bundle.PinSpec, "images.extra"})
+			add(ref, imageOrigin{Origin: bundle.PinSpec, From: "images.extra"})
 		}
 	} else {
 		for _, ref := range spec.List {
-			add(ref, imageOrigin{bundle.PinSpec, "images.list"})
+			add(ref, imageOrigin{Origin: bundle.PinSpec, From: "images.list"})
 		}
 	}
 
@@ -792,10 +825,12 @@ func imagePins(refs []string, prov map[string]imageOrigin) []bundle.PinRecord {
 	for _, ref := range unique {
 		o := prov[ref]
 		out = append(out, bundle.PinRecord{
-			Name:   fmt.Sprintf("images[%s]", imageRepo(ref)),
-			Value:  ref,
-			Origin: o.Origin,
-			From:   o.From,
+			Name:      fmt.Sprintf("images[%s]", imageRepo(ref)),
+			Value:     ref,
+			Origin:    o.Origin,
+			From:      o.From,
+			Inherited: o.Inherited,
+			Reason:    o.Reason,
 		})
 	}
 	return out

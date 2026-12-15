@@ -32,7 +32,15 @@ const (
 	mongoChartName   = "mongodb-kubernetes"
 	strimziChartName = "strimzi-kafka-operator"
 
-	lppManifestRel = "templates/operators/local-path-storage.yaml"
+	// lppManifestName is the bundled manifest (spec manifests[].name)
+	// holding local-path-provisioner, fetched at build time at the
+	// version OnRamp pins.
+	lppManifestName = "local-path-storage"
+
+	// lppStagedPath is where OnRamp's 5gc core role reads the
+	// local-path-provisioner manifest in airgap mode
+	// (core.mongodb.operator.lpp.local_manifest default).
+	lppStagedPath = "/var/lib/aether-ops/local-path-storage.yaml"
 )
 
 type Component struct {
@@ -58,6 +66,11 @@ func (c *Component) DesiredVersion(b *bundle.Manifest) string {
 	}
 	if len(parts) == 0 {
 		return ""
+	}
+	// A changed local-path-provisioner manifest re-runs the component
+	// so the newer manifest is staged and applied.
+	if lpp := b.Components.ManifestByName(lppManifestName); lpp != nil {
+		parts = append(parts, lpp.Name+"="+lpp.SHA256[:min(12, len(lpp.SHA256))])
 	}
 	return strings.Join(parts, ",")
 }
@@ -92,8 +105,8 @@ func (c *Component) Plan(current, desired string) (components.Plan, error) {
 	var actions []components.Action
 
 	// local-path-provisioner for MongoDB PVCs.
-	lppPath := filepath.Join(c.extractDir, lppManifestRel)
-	if _, err := os.Stat(lppPath); err == nil {
+	if lpp := c.manifest.Components.ManifestByName(lppManifestName); lpp != nil {
+		lppPath := filepath.Join(c.extractDir, lpp.Path)
 		actions = append(actions, components.Action{
 			Description: "install local-path-provisioner StorageClass",
 			Fn: func(ctx context.Context) error {
@@ -138,7 +151,7 @@ func applyLocalPathProvisioner(ctx context.Context, manifestPath string) error {
 	// Stage the manifest unconditionally so the OnRamp ansible role can
 	// find it on idempotent re-runs in airgap mode, even when the
 	// StorageClass already exists.
-	const stagedPath = "/var/lib/aether-ops/local-path-storage.yaml"
+	stagedPath := lppStagedPath
 	if err := os.MkdirAll(filepath.Dir(stagedPath), 0755); err != nil {
 		return fmt.Errorf("creating staging directory: %w", err)
 	}
@@ -151,8 +164,8 @@ func applyLocalPathProvisioner(ctx context.Context, manifestPath string) error {
 	}
 	log.Printf("  staged manifest at %s", stagedPath)
 
-	if hasDefaultStorageClass(ctx) {
-		log.Printf("  default StorageClass already exists; skipping local-path-provisioner apply")
+	if !shouldApplyLocalPath(defaultStorageClasses(ctx)) {
+		log.Printf("  a default StorageClass other than %s exists; skipping local-path-provisioner apply", lppStorageClass)
 		return nil
 	}
 
@@ -169,7 +182,7 @@ func applyLocalPathProvisioner(ctx context.Context, manifestPath string) error {
 	log.Printf("  patching local-path StorageClass as default...")
 	patch := exec.CommandContext(ctx, kubectlBin,
 		"--kubeconfig", kubeconfig,
-		"patch", "storageclass", "local-path", "-p",
+		"patch", "storageclass", lppStorageClass, "-p",
 		`{"metadata": {"annotations":{"storageclass.kubernetes.io/is-default-class":"true"}}}`)
 	patch.Env = os.Environ()
 	out, err = patch.CombinedOutput()
@@ -180,7 +193,29 @@ func applyLocalPathProvisioner(ctx context.Context, manifestPath string) error {
 	return nil
 }
 
-func hasDefaultStorageClass(ctx context.Context) bool {
+// lppStorageClass is the StorageClass the local-path-provisioner
+// manifest creates and this component marks as default.
+const lppStorageClass = "local-path"
+
+// shouldApplyLocalPath decides whether to apply the bundled
+// local-path-provisioner manifest given the cluster's default
+// StorageClasses. With no default it installs one. When local-path is
+// the default — this component installed it on an earlier run — it
+// applies again so a newer bundled manifest replaces the running
+// Deployment and ConfigMap. A different default class belongs to the
+// operator and is left alone.
+func shouldApplyLocalPath(defaults []string) bool {
+	for _, name := range defaults {
+		if name != lppStorageClass {
+			return false
+		}
+	}
+	return true
+}
+
+// defaultStorageClasses returns the names of the StorageClasses marked
+// as default. A failed query returns none, which leads to an apply.
+func defaultStorageClasses(ctx context.Context) []string {
 	cmd := exec.CommandContext(ctx, kubectlBin,
 		"--kubeconfig", kubeconfig,
 		"get", "storageclass", "-o",
@@ -188,9 +223,9 @@ func hasDefaultStorageClass(ctx context.Context) bool {
 	cmd.Env = os.Environ()
 	out, err := cmd.Output()
 	if err != nil {
-		return false
+		return nil
 	}
-	return len(bytes.TrimSpace(out)) > 0
+	return strings.Fields(string(bytes.TrimSpace(out)))
 }
 
 func installMongoDBOperator(ctx context.Context, chartDir string) error {

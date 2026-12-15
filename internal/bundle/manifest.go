@@ -19,7 +19,15 @@ import (
 // cannot consume v1 bundles (no AptRepoEntry, no apt-repo/), so the
 // schema check at Read() is the explicit failure point. Pair-shipping
 // (one git tag → one launcher + one bundle) makes that acceptable.
-const SchemaVersion = 2
+//
+// Bumped to 3 when the local-path-provisioner manifest moved from the
+// templates/operators/local-path-storage.yaml template to a fetched
+// manifests/<name>.yaml entry in Components.Manifests. A v2 launcher
+// reading a v3 bundle finds no template, and a v3 launcher reading a v2
+// bundle finds no manifests entry; either pairing would skip the
+// StorageClass install and leave MongoDB without storage. The schema
+// check turns that silent skip into a load-time failure.
+const SchemaVersion = 3
 
 // Manifest is the top-level bundle manifest structure.
 // It is the contract between the launcher and the bundle: the launcher reads it
@@ -87,6 +95,7 @@ type ComponentList struct {
 	AetherOps  *AetherOpsEntry   `json:"aether_ops,omitempty"`
 	Onramp     *OnrampEntry      `json:"onramp,omitempty"`
 	HelmCharts []HelmChartsEntry `json:"helm_charts,omitempty"`
+	Manifests  []ManifestEntry   `json:"manifests,omitempty"`
 	Images     *ImagesEntry      `json:"images,omitempty"`
 	Templates  *TemplatesEntry   `json:"templates,omitempty"`
 }
@@ -245,6 +254,33 @@ type HelmChartsEntry struct {
 	TreeSHA256  string       `json:"tree_sha256,omitempty"`
 	Path        string       `json:"path"` // directory inside the bundle (e.g. "helm-charts/sdcore-helm-charts")
 	Files       []BundleFile `json:"files,omitempty"`
+}
+
+// ManifestEntry describes a Kubernetes manifest fetched at build time and
+// shipped in the bundle. Path is bundle-relative (e.g.
+// "manifests/local-path-storage.yaml"); SHA256 covers the shipped file,
+// after any image tag rewrites. UpstreamSHA256 is the hash of the file as
+// fetched from URL. Images lists the fully qualified image references the
+// shipped manifest uses.
+type ManifestEntry struct {
+	Name           string   `json:"name"`
+	URL            string   `json:"url"`
+	Version        string   `json:"version"`
+	Path           string   `json:"path"`
+	SHA256         string   `json:"sha256"`
+	UpstreamSHA256 string   `json:"upstream_sha256"`
+	Size           int64    `json:"size"`
+	Images         []string `json:"images,omitempty"`
+}
+
+// ManifestByName returns the bundled manifest with the given name, or nil.
+func (c ComponentList) ManifestByName(name string) *ManifestEntry {
+	for i := range c.Manifests {
+		if c.Manifests[i].Name == name {
+			return &c.Manifests[i]
+		}
+	}
+	return nil
 }
 
 // ImagesEntry describes the container images staged in the bundle for

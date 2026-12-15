@@ -26,7 +26,7 @@ func TestResolveImageRefsUnionsOnrampImages(t *testing.T) {
 			"ghcr.io/omec-project/pod-init:rel-1.3.2":    {"a.yml x_image", "b.yml y.image"},
 		},
 	}
-	refs, prov, err := resolveImageRefs(spec, nil, t.TempDir(), onramp)
+	refs, prov, err := resolveImageRefs(spec, nil, t.TempDir(), onramp, nil)
 	if err != nil {
 		t.Fatalf("resolveImageRefs: %v", err)
 	}
@@ -57,7 +57,7 @@ func TestResolveImageRefsUnionsOnrampImages(t *testing.T) {
 func TestResolveImageRefsListMode(t *testing.T) {
 	spec := &bundle.ImagesSpec{List: []string{"a.io/b:1", "a.io/c:2"}, Exclude: []string{"a.io/c:2"}}
 	onramp := &builder.OnrampImageScan{Images: []string{"ghcr.io/x/y:1"}}
-	refs, prov, err := resolveImageRefs(spec, nil, t.TempDir(), onramp)
+	refs, prov, err := resolveImageRefs(spec, nil, t.TempDir(), onramp, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +77,7 @@ func TestResolveImageRefsChartProvenance(t *testing.T) {
 		t.Fatal(err)
 	}
 	charts := []bundle.HelmChartsEntry{{Name: "c", Ref: "v6.1.8", Path: filepath.Join("helm-charts", "c")}}
-	refs, prov, err := resolveImageRefs(&bundle.ImagesSpec{AutoExtract: true}, charts, stage, nil)
+	refs, prov, err := resolveImageRefs(&bundle.ImagesSpec{AutoExtract: true}, charts, stage, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,3 +102,38 @@ func TestImageRepo(t *testing.T) {
 }
 
 func hex64(c string) string { return strings.Repeat(c, 64) }
+
+func TestResolveImageRefsManifestImages(t *testing.T) {
+	fm := &builder.FetchedManifest{
+		Entry: bundle.ManifestEntry{Name: "local-path-storage", Version: "v0.0.24"},
+		Images: []builder.ManifestImage{
+			{Ref: "docker.io/library/busybox:1.37", Raw: "busybox:1.37", Location: []string{"ConfigMap/c data.helperPod.yaml spec.containers.image"},
+				Tag: &bundle.ImageTagSpec{Image: "busybox", Tag: "1.37", OverrideReason: "untagged upstream"}},
+			{Ref: "docker.io/rancher/local-path-provisioner:v0.0.24", Raw: "rancher/local-path-provisioner:v0.0.24", Location: []string{"Deployment/d spec.template.spec.containers.image"}},
+		},
+	}
+	refs, prov, err := resolveImageRefs(&bundle.ImagesSpec{AutoExtract: true}, nil, t.TempDir(), nil, []*builder.FetchedManifest{fm})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pins := imagePins(refs, prov)
+	if len(pins) != 2 {
+		t.Fatalf("pins = %+v", pins)
+	}
+	bb, lpp := pins[0], pins[1]
+	if bb.Origin != bundle.PinOverride || bb.Inherited != "busybox (untagged)" || bb.Reason != "untagged upstream" || !strings.HasPrefix(bb.From, "manifest local-path-storage v0.0.24: ConfigMap/c") {
+		t.Errorf("busybox pin = %+v", bb)
+	}
+	if lpp.Origin != bundle.PinInherited || lpp.Reason != "" {
+		t.Errorf("provisioner pin = %+v", lpp)
+	}
+
+	// An excluded manifest image is not bundled and gets no pin.
+	refs, prov, err = resolveImageRefs(&bundle.ImagesSpec{AutoExtract: true, Exclude: []string{"docker.io/library/busybox:1.37"}}, nil, t.TempDir(), nil, []*builder.FetchedManifest{fm})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pins := imagePins(refs, prov); len(pins) != 1 {
+		t.Errorf("pins after exclude = %+v", pins)
+	}
+}
