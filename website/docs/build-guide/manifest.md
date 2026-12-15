@@ -108,6 +108,12 @@ value, empty when the lower layer stated none, and `reason` the declared
 justification), or `spec` (something only the bundle adds, such as the
 aether-ops version itself).
 
+Image pins cover the final image set after `images.exclude`: OnRamp
+images and chart-extracted images are `inherited` (from the OnRamp
+locations or `helm chart <name> at <ref>`), and `images.extra` /
+`images.list` entries are `spec`. An image both OnRamp and the spec name
+keeps the OnRamp provenance.
+
 ## Schema version handling
 
 The launcher checks `schema_version` before reading anything else. A mismatch

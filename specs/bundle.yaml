@@ -155,8 +155,9 @@ onramp:
 # is a dotted mapping path, and `format` turns the value into a ref
 # ("{value}" is replaced; default "{value}"). Setting `ref:` as well is
 # an override when it differs, and needs `override_reason:`. An empty
-# OnRamp value means OnRamp leaves the chart unpinned; `ref:` and
-# `override_reason:` are then both required.
+# OnRamp value (key present) means OnRamp leaves the chart unpinned;
+# `ref:` and `override_reason:` are then both required. An absent key
+# fails the build.
 helm_charts:
   - name: sdcore-helm-charts
     repo: https://github.com/omec-project/sdcore-helm-charts.git

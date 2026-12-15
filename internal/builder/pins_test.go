@@ -510,3 +510,33 @@ func TestOnrampValueRefApply(t *testing.T) {
 		t.Errorf("default Apply = %q", got)
 	}
 }
+
+// TestResolveOnrampPinsAbsentKeyIsError guards against a renamed or
+// misspelled ref_from key being mistaken for an unpinned value, which
+// would let an existing override pass without comparison.
+func TestResolveOnrampPinsAbsentKeyIsError(t *testing.T) {
+	dir := onrampPinFixture(t)
+
+	charts := chartSpecs()
+	charts[1].RefFrom.Key = "core.mongodb.operator.helm.chart_versoin"
+	spec := &bundle.Spec{Onramp: &bundle.OnrampSpec{}, HelmCharts: charts}
+	_, err := ResolveOnrampPins(spec, dir)
+	if err == nil {
+		t.Fatal("expected error for an absent ref_from key even with ref and override_reason set")
+	}
+	for _, sub := range []string{"deps/5gc/roles/core/defaults/main.yml", "core.mongodb.operator.helm.chart_versoin"} {
+		if !strings.Contains(err.Error(), sub) {
+			t.Errorf("error %q missing %q", err, sub)
+		}
+	}
+
+	// rke2/helm inheritance goes through the same path.
+	if err := os.WriteFile(filepath.Join(dir, "vars", "main.yml"), []byte("k8s:\n  helm:\n    version: v3.20.0\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	spec = &bundle.Spec{RKE2: &bundle.RKE2Spec{Version: "v1.36.4+rke2r1", OverrideReason: "x"}, Onramp: &bundle.OnrampSpec{}}
+	_, err = ResolveOnrampPins(spec, dir)
+	if err == nil || !strings.Contains(err.Error(), "vars/main.yml") || !strings.Contains(err.Error(), "k8s.rke2.version") {
+		t.Fatalf("expected absent k8s.rke2.version error, got %v", err)
+	}
+}

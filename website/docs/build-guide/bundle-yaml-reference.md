@@ -55,8 +55,12 @@ To see the resolved pins without building, run:
 ```
 
 `--resolve-only` reads the aether-ops pins, clones OnRamp, resolves every
-pin and the OnRamp-derived image list, prints them, and exits without
-fetching RKE2, Helm, `.deb`s, wheels, charts or images. For a source-built
+pin and the image set, prints them, and exits without fetching RKE2,
+Helm, `.deb`s, wheels, charts or images. The image set it prints is what
+the build bundles — OnRamp images plus `images.extra` (or `images.list`),
+minus `images.exclude` — except for images extracted from
+`helm_charts`, which need the charts cloned and are resolved and
+recorded at build time. For a source-built
 aether-ops (`aether_ops.ref`) it clones the repo and renders
 `versions.json` with `go run ./tools/go/versions-json` instead of
 building it.
@@ -354,9 +358,13 @@ target host.
 | `ref_from.format` | Turns the value into a git ref; `{value}` is replaced. Default `{value}`. |
 | `override_reason` | Why `ref` differs from the `ref_from` value, or why it is set when OnRamp's value is empty. |
 
-An empty OnRamp value (`""` or null) means OnRamp leaves the chart
-unpinned; `ref` and `override_reason` are then both required. A missing
-key or file fails the build, so upstream renames surface immediately.
+An empty OnRamp value (`""` or null, with the key present) means OnRamp
+leaves the chart unpinned; `ref` and `override_reason` are then both
+required. An absent key or file fails the build even when `ref` and
+`override_reason` are set, naming the file and key path, so an upstream
+rename or a misspelled `key` surfaces immediately instead of passing as
+"unpinned". The same applies to the `vars/main.yml` keys that `rke2` and
+`helm` inherit from.
 
 ### `images`
 

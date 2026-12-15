@@ -299,6 +299,12 @@ func ReadOnrampValue(onrampDir string, ref bundle.OnrampValueRef) (value string,
 
 // inheritFromOnramp reads ref from the OnRamp tree and returns the value
 // rendered through ref.Format plus a note explaining an empty result.
+//
+// An absent key is an error, not an unpinned value: it means the key was
+// renamed upstream or is misspelled in the spec, and treating it as
+// "unpinned" would let an existing override pass without ever comparing
+// against OnRamp. Only a key that is present with an empty or null value
+// means OnRamp leaves the pin open.
 func inheritFromOnramp(onrampDir string, ref bundle.OnrampValueRef) (value, note string, err error) {
 	raw, found, err := ReadOnrampValue(onrampDir, ref)
 	if err != nil {
@@ -306,7 +312,8 @@ func inheritFromOnramp(onrampDir string, ref bundle.OnrampValueRef) (value, note
 	}
 	switch {
 	case !found:
-		return "", "the key is absent", nil
+		return "", "", fmt.Errorf("onramp %s has no key %s; the key was renamed upstream or the spec names it wrongly",
+			ref.OnrampFile, ref.Key)
 	case raw == "":
 		return "", "the value is empty, so OnRamp leaves it unpinned", nil
 	}
