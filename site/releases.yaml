@@ -33,8 +33,10 @@ releases:
       filename: aether-ops-bootstrap
       source: ../dist/aether-ops-bootstrap
       commit: "1eecd51"
+      release_summary: >-
+        Launcher `inspect` now lists the bundle's version pins with where each came from, and shows any declared override with the value it replaces and its reason.
       release_notes:
-        - 'TODO: fill in release notes before merging.'
+        - '`aether-ops-bootstrap inspect` prints a Pins section: each pin''s value, whether it was inherited or overridden, and its source.'
       security_artifacts:
         - kind: sbom
           filename: aether-ops-bootstrap.spdx.json
@@ -55,8 +57,13 @@ releases:
       source: ../dist/bundle.tar.zst
       sha256_source: ../dist/bundle.tar.zst.sha256
       build_commit: "1eecd51"
+      release_summary: >-
+        Bundles aether-ops v1.0.8, which takes OnRamp network defaults from the interface roles and fronthaul port that aether-setup records. Pins are now inherited from aether-ops and OnRamp instead of being re-pinned in the bundle spec.
       release_notes:
-        - 'TODO: fill in release notes before merging.'
+        - 'aether-ops v1.0.8: OnRamp network defaults follow the interface roles in /etc/aether/network.conf and node-profile.conf, and the Benetel port defaults to the recorded fronthaul port.'
+        - 'OnRamp stays at 9a015eb, read from the aether-ops release''s versions.json; RKE2, Helm, chart and image versions are read from OnRamp at that commit.'
+        - 'The bundle spec pins only what the bundle adds; an override of an inherited pin requires a reason, and the manifest records every pin with its origin.'
+        - 'The build fails when an OnRamp key it inherits from is missing, rather than falling back to a default.'
       components:
         - name: aether-ops
           version: v1.0.8
@@ -87,8 +94,10 @@ releases:
       filename: patch-bundle
       source: ../dist/patch-bundle
       build_commit: "1eecd51"
+      release_summary: >-
+        Rebuilt at the 2026.12.15.1 source revision; no functional change.
       release_notes:
-        - 'TODO: fill in release notes before merging.'
+        - 'Rebuilt alongside the 2026.12.15.1 bundle; no functional change.'
   - id: "2026-06-01-bundle-inspect"
     published_at: "2026-06-01T20:00:00Z"
     bootstrap:
