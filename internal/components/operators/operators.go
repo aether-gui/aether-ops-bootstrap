@@ -164,8 +164,8 @@ func applyLocalPathProvisioner(ctx context.Context, manifestPath string) error {
 	}
 	log.Printf("  staged manifest at %s", stagedPath)
 
-	if hasDefaultStorageClass(ctx) {
-		log.Printf("  default StorageClass already exists; skipping local-path-provisioner apply")
+	if !shouldApplyLocalPath(defaultStorageClasses(ctx)) {
+		log.Printf("  a default StorageClass other than %s exists; skipping local-path-provisioner apply", lppStorageClass)
 		return nil
 	}
 
@@ -182,7 +182,7 @@ func applyLocalPathProvisioner(ctx context.Context, manifestPath string) error {
 	log.Printf("  patching local-path StorageClass as default...")
 	patch := exec.CommandContext(ctx, kubectlBin,
 		"--kubeconfig", kubeconfig,
-		"patch", "storageclass", "local-path", "-p",
+		"patch", "storageclass", lppStorageClass, "-p",
 		`{"metadata": {"annotations":{"storageclass.kubernetes.io/is-default-class":"true"}}}`)
 	patch.Env = os.Environ()
 	out, err = patch.CombinedOutput()
@@ -193,7 +193,29 @@ func applyLocalPathProvisioner(ctx context.Context, manifestPath string) error {
 	return nil
 }
 
-func hasDefaultStorageClass(ctx context.Context) bool {
+// lppStorageClass is the StorageClass the local-path-provisioner
+// manifest creates and this component marks as default.
+const lppStorageClass = "local-path"
+
+// shouldApplyLocalPath decides whether to apply the bundled
+// local-path-provisioner manifest given the cluster's default
+// StorageClasses. With no default it installs one. When local-path is
+// the default — this component installed it on an earlier run — it
+// applies again so a newer bundled manifest replaces the running
+// Deployment and ConfigMap. A different default class belongs to the
+// operator and is left alone.
+func shouldApplyLocalPath(defaults []string) bool {
+	for _, name := range defaults {
+		if name != lppStorageClass {
+			return false
+		}
+	}
+	return true
+}
+
+// defaultStorageClasses returns the names of the StorageClasses marked
+// as default. A failed query returns none, which leads to an apply.
+func defaultStorageClasses(ctx context.Context) []string {
 	cmd := exec.CommandContext(ctx, kubectlBin,
 		"--kubeconfig", kubeconfig,
 		"get", "storageclass", "-o",
@@ -201,9 +223,9 @@ func hasDefaultStorageClass(ctx context.Context) bool {
 	cmd.Env = os.Environ()
 	out, err := cmd.Output()
 	if err != nil {
-		return false
+		return nil
 	}
-	return len(bytes.TrimSpace(out)) > 0
+	return strings.Fields(string(bytes.TrimSpace(out)))
 }
 
 func installMongoDBOperator(ctx context.Context, chartDir string) error {

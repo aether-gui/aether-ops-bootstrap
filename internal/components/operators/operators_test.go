@@ -147,3 +147,20 @@ func TestPlan_LocalPathFromBundledManifest(t *testing.T) {
 		}
 	}
 }
+
+func TestShouldApplyLocalPath(t *testing.T) {
+	cases := []struct {
+		defaults []string
+		want     bool
+	}{
+		{nil, true},                            // fresh cluster: install
+		{[]string{"local-path"}, true},         // installed earlier: reapply so upgrades land
+		{[]string{"ceph-rbd"}, false},          // operator-managed default: leave alone
+		{[]string{"local-path", "nfs"}, false}, // another default present: leave alone
+	}
+	for _, c := range cases {
+		if got := shouldApplyLocalPath(c.defaults); got != c.want {
+			t.Errorf("shouldApplyLocalPath(%v) = %v, want %v", c.defaults, got, c.want)
+		}
+	}
+}

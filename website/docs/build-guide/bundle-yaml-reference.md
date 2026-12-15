@@ -71,7 +71,7 @@ building it.
 ## Minimal example
 
 ```yaml
-schema_version: 1
+schema_version: 3
 bundle_version: "2026.04.1"
 
 ubuntu:
@@ -107,7 +107,7 @@ and the RKE2 and Helm versions from OnRamp's `vars/main.yml` at that ref.
 
 | Field | Required | Description |
 |---|---|---|
-| `schema_version` | yes | Spec schema version. Must be `1` for 0.1.x. |
+| `schema_version` | yes | Spec schema version. Must match the builder's schema version (currently `3`). |
 | `bundle_version` | yes | Calver string (e.g. `2026.04.1`). Written into the manifest. |
 | `ubuntu` | yes | Ubuntu suite/arch targets for `.deb` resolution. |
 | `debs` | no | Top-level `.deb` packages to vendor. Transitive deps resolved automatically. |

@@ -166,3 +166,45 @@ func TestFetchManifest(t *testing.T) {
 		t.Error("expected fetch error for a missing version")
 	}
 }
+
+// TestManifestImageRefsEmbeddedMultiDocument verifies that every document
+// of a multi-document YAML value in ConfigMap data is scanned, not only
+// the first.
+func TestManifestImageRefsEmbeddedMultiDocument(t *testing.T) {
+	in := `kind: ConfigMap
+apiVersion: v1
+metadata:
+  name: pods
+data:
+  pods.yaml: |-
+    kind: Pod
+    spec:
+      containers:
+      - image: ghcr.io/example/first:1
+    ---
+    kind: Pod
+    spec:
+      containers:
+      - image: ghcr.io/example/second:2
+`
+	imgs, err := ManifestImageRefs([]byte(in))
+	if err != nil {
+		t.Fatalf("ManifestImageRefs: %v", err)
+	}
+	var raws []string
+	for _, img := range imgs {
+		raws = append(raws, img.Raw)
+	}
+	if strings.Join(raws, ",") != "ghcr.io/example/first:1,ghcr.io/example/second:2" {
+		t.Errorf("images = %v", raws)
+	}
+}
+
+// TestManifestImageRefsEmbeddedParseError verifies that an embedded
+// YAML value that does not parse fails loudly instead of hiding images.
+func TestManifestImageRefsEmbeddedParseError(t *testing.T) {
+	in := "kind: ConfigMap\nmetadata:\n  name: c\ndata:\n  bad.yaml: \"a: [\"\n"
+	if _, err := ManifestImageRefs([]byte(in)); err == nil || !strings.Contains(err.Error(), "ConfigMap/c data.bad.yaml") {
+		t.Fatalf("expected parse error naming the embedded key, got %v", err)
+	}
+}

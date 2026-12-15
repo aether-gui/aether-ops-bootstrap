@@ -513,7 +513,7 @@ func TestManifestWithoutPinsOmitsField(t *testing.T) {
 		t.Errorf("empty pins should be omitted: %s", data)
 	}
 	// Manifests written before pins existed still parse.
-	if _, err := Parse([]byte(`{"schema_version":2,"bundle_version":"x","components":{}}`)); err != nil {
+	if _, err := Parse([]byte(`{"schema_version":3,"bundle_version":"x","components":{}}`)); err != nil {
 		t.Errorf("Parse without pins: %v", err)
 	}
 }

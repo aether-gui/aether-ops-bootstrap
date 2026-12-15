@@ -194,43 +194,39 @@ func ManifestImageRefs(manifest []byte) ([]ManifestImage, error) {
 		}
 	}
 
-	dec := yaml.NewDecoder(bytes.NewReader(manifest))
-	for {
-		var doc yaml.Node
-		err := dec.Decode(&doc)
-		if errors.Is(err, io.EOF) {
-			break
-		}
-		if err != nil {
-			return nil, fmt.Errorf("parsing manifest: %w", err)
-		}
-		if len(doc.Content) == 0 {
-			continue
-		}
-		root := doc.Content[0]
+	err := forEachYAMLDocument(manifest, func(root *yaml.Node) error {
 		kind := scalarAt(root, "kind")
 		name := scalarAt(mappingValue(root, "metadata"), "name")
 		prefix := kind + "/" + name
 		walkImageKeys(root, nil, record(prefix))
 
 		if kind != "ConfigMap" {
-			continue
+			return nil
 		}
 		data := mappingValue(root, "data")
 		if data == nil || data.Kind != yaml.MappingNode {
-			continue
+			return nil
 		}
 		for i := 0; i+1 < len(data.Content); i += 2 {
 			key, val := data.Content[i].Value, data.Content[i+1]
-			if val.Kind != yaml.ScalarNode || !(strings.HasSuffix(key, ".yaml") || strings.HasSuffix(key, ".yml")) {
+			isYAML := strings.HasSuffix(key, ".yaml") || strings.HasSuffix(key, ".yml")
+			if val.Kind != yaml.ScalarNode || !isYAML {
 				continue
 			}
-			var inner yaml.Node
-			if err := yaml.Unmarshal([]byte(val.Value), &inner); err != nil || len(inner.Content) == 0 {
-				continue
+			// An embedded value may itself be a multi-document stream;
+			// every document is scanned so no image is missed.
+			embedded := prefix + " data." + key
+			if err := forEachYAMLDocument([]byte(val.Value), func(inner *yaml.Node) error {
+				walkImageKeys(inner, nil, record(embedded))
+				return nil
+			}); err != nil {
+				return fmt.Errorf("%s: %w", embedded, err)
 			}
-			walkImageKeys(inner.Content[0], nil, record(prefix+" data."+key))
 		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
 
 	out := make([]ManifestImage, 0, len(locs))
@@ -246,6 +242,28 @@ func boolKeys[V any](m map[string]V) map[string]bool {
 		out[k] = true
 	}
 	return out
+}
+
+// forEachYAMLDocument decodes a YAML stream document by document and
+// calls fn with the root node of each non-empty document.
+func forEachYAMLDocument(data []byte, fn func(root *yaml.Node) error) error {
+	dec := yaml.NewDecoder(bytes.NewReader(data))
+	for {
+		var doc yaml.Node
+		err := dec.Decode(&doc)
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("parsing manifest: %w", err)
+		}
+		if len(doc.Content) == 0 {
+			continue
+		}
+		if err := fn(doc.Content[0]); err != nil {
+			return err
+		}
+	}
 }
 
 // scalarAt returns the scalar value of key in mapping n, or "".

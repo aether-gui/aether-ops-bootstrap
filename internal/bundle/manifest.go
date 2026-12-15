@@ -19,7 +19,15 @@ import (
 // cannot consume v1 bundles (no AptRepoEntry, no apt-repo/), so the
 // schema check at Read() is the explicit failure point. Pair-shipping
 // (one git tag → one launcher + one bundle) makes that acceptable.
-const SchemaVersion = 2
+//
+// Bumped to 3 when the local-path-provisioner manifest moved from the
+// templates/operators/local-path-storage.yaml template to a fetched
+// manifests/<name>.yaml entry in Components.Manifests. A v2 launcher
+// reading a v3 bundle finds no template, and a v3 launcher reading a v2
+// bundle finds no manifests entry; either pairing would skip the
+// StorageClass install and leave MongoDB without storage. The schema
+// check turns that silent skip into a load-time failure.
+const SchemaVersion = 3
 
 // Manifest is the top-level bundle manifest structure.
 // It is the contract between the launcher and the bundle: the launcher reads it

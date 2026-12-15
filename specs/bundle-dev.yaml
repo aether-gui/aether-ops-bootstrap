@@ -13,7 +13,7 @@
 # versions, chart refs, OnRamp images) are omitted here exactly as in
 # bundle.yaml; see the "Pin inheritance" notes there.
 
-schema_version: 2
+schema_version: 3
 bundle_version: "0.0.0-dev"
 
 ubuntu:
