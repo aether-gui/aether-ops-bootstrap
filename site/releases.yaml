@@ -24,19 +24,19 @@ site:
         Rewrites files inside an existing bundle without re-running a full build — fast path for swapping aether-onramp configuration templates (SDR parameters, ZMQ ports, SD-Core values) without re-pulling images or APT packages.
       docs_url: https://aether-gui.github.io/docs/tools/patch-bundle
 releases:
-  - id: "release-2026.12.15.1"
-    published_at: "2026-12-15T21:56:02Z"
+  - id: "release-2026.12.16.1"
+    published_at: "2026-12-16T19:01:52Z"
     current: true
     bootstrap:
-      version: "2026.12.15.1"
-      path: "2026.12.15.1"
+      version: "2026.12.16.1"
+      path: "2026.12.16.1"
       filename: aether-ops-bootstrap
       source: ../dist/aether-ops-bootstrap
-      commit: "1eecd51"
+      commit: "e02fb74"
       release_summary: >-
-        Launcher `inspect` now lists the bundle's version pins with where each came from, and shows any declared override with the value it replaces and its reason.
+        Rebuilt at the 2026.12.16.1 source revision; no functional change to the launcher.
       release_notes:
-        - '`aether-ops-bootstrap inspect` prints a Pins section: each pin''s value, whether it was inherited or overridden, and its source.'
+        - 'Rebuilt alongside the 2026.12.16.1 bundle; no functional change.'
       security_artifacts:
         - kind: sbom
           filename: aether-ops-bootstrap.spdx.json
@@ -51,22 +51,22 @@ releases:
           filename: openvex.json
           source: ../security/vex/openvex.json
     bundle:
-      version: "2026.12.15.1"
-      path: "2026.12.15.1"
+      version: "2026.12.16.1"
+      path: "2026.12.16.1"
       filename: bundle.tar.zst
       source: ../dist/bundle.tar.zst
       sha256_source: ../dist/bundle.tar.zst.sha256
-      build_commit: "1eecd51"
+      build_commit: "e02fb74"
       release_summary: >-
-        Bundles aether-ops v1.0.8, which takes OnRamp network defaults from the interface roles and fronthaul port that aether-setup records. Pins are now inherited from aether-ops and OnRamp instead of being re-pinned in the bundle spec.
+        Bundles aether-ops v1.0.9, which adds Benetel RAN550 radio unit support: discovery, claiming, config provisioning during the gNB deploy, and a radio supervisor.
       release_notes:
-        - 'aether-ops v1.0.8: OnRamp network defaults follow the interface roles in /etc/aether/network.conf and node-profile.conf, and the Benetel port defaults to the recorded fronthaul port.'
-        - 'OnRamp stays at 9a015eb, read from the aether-ops release''s versions.json; RKE2, Helm, chart and image versions are read from OnRamp at that commit.'
-        - 'The bundle spec pins only what the bundle adds; an override of an inherited pin requires a reason, and the manifest records every pin with its origin.'
-        - 'The build fails when an OnRamp key it inherits from is missing, rather than falling back to a default.'
+        - 'aether-ops v1.0.9: finds Benetel radio units on the fronthaul ports, stores their logins, and checks and applies each claimed radio''s config against the gNB during the deploy; unclaimed radios are skipped with a warning.'
+        - 'Imports the radio logins aether-setup verified at first boot, so a radio entered during setup is claimed before the first deploy.'
+        - 'A radio supervisor reboots a radio that gave up its bring-up and restarts a gNB with no N2 association, at most once per incident.'
+        - 'OnRamp stays at 9a015eb, read from the aether-ops release''s versions.json; other inherited pins are unchanged.'
       components:
         - name: aether-ops
-          version: v1.0.8
+          version: v1.0.9
         - name: mongodb-kubernetes
           version: 1.15.0
       security_artifacts:
@@ -89,15 +89,88 @@ releases:
           filename: openvex.json
           source: ../security/vex/openvex.json
     patch_tool:
+      version: "2026.12.16.1"
+      path: "2026.12.16.1"
+      filename: patch-bundle
+      source: ../dist/patch-bundle
+      build_commit: "e02fb74"
+      release_summary: >-
+        Rebuilt at the 2026.12.16.1 source revision; no functional change.
+      release_notes:
+        - 'Rebuilt alongside the 2026.12.16.1 bundle; no functional change.'
+  - id: "release-2026.12.15.1"
+    published_at: "2026-12-15T21:56:02Z"
+    bootstrap:
+      version: "2026.12.15.1"
+      path: "2026.12.15.1"
+      filename: aether-ops-bootstrap
+      commit: "1eecd51"
+      release_summary: >-
+        Launcher `inspect` now lists the bundle's version pins with where each came from, and shows any declared override with the value it replaces and its reason.
+      release_notes:
+        - '`aether-ops-bootstrap inspect` prints a Pins section: each pin''s value, whether it was inherited or overridden, and its source.'
+      security_artifacts:
+        - kind: sbom
+          filename: aether-ops-bootstrap.spdx.json
+          sha256: "b0384b197c94fefa3ff1ead0dff5f13fa132a861b74a0a82ef18bf5de72172fc"
+        - kind: grype
+          filename: aether-ops-bootstrap.grype.json
+          sha256: "b346e6ee4aa75443351406bec2170703de2a4c3f1186c6e4b45f04fda647f03c"
+        - kind: grype-table
+          filename: aether-ops-bootstrap.grype.txt
+          sha256: "79c426dd86b35090dc1a3ae64e3073638cde92be81b9270fe61b71437ed518b5"
+        - kind: vex
+          filename: openvex.json
+          sha256: "087fd23f5e5fab87d38da83736fa8e92fef5d54c77aebd9092d779e0ee9bd4f8"
+      sha256: "863f5706deb7b5a78ea37685f4e29decccb4c6990397c54772cd5f3f14b2bc43"
+    bundle:
+      version: "2026.12.15.1"
+      path: "2026.12.15.1"
+      filename: bundle.tar.zst
+      build_commit: "1eecd51"
+      release_summary: >-
+        Bundles aether-ops v1.0.8, which takes OnRamp network defaults from the interface roles and fronthaul port that aether-setup records. Pins are now inherited from aether-ops and OnRamp instead of being re-pinned in the bundle spec.
+      release_notes:
+        - 'aether-ops v1.0.8: OnRamp network defaults follow the interface roles in /etc/aether/network.conf and node-profile.conf, and the Benetel port defaults to the recorded fronthaul port.'
+        - 'OnRamp stays at 9a015eb, read from the aether-ops release''s versions.json; RKE2, Helm, chart and image versions are read from OnRamp at that commit.'
+        - 'The bundle spec pins only what the bundle adds; an override of an inherited pin requires a reason, and the manifest records every pin with its origin.'
+        - 'The build fails when an OnRamp key it inherits from is missing, rather than falling back to a default.'
+      components:
+        - name: aether-ops
+          version: v1.0.8
+        - name: mongodb-kubernetes
+          version: 1.15.0
+      security_artifacts:
+        - kind: sbom
+          filename: bundle.spdx.json
+          sha256: "39dfa103971b01725d93be0ab39c38aae19899418a626aa0fa7a0efa32721d19"
+        - kind: grype
+          filename: bundle.grype.json
+          sha256: "65151a693e0f9f2dd41a4e2b6c42e3914a5ad31b12f35e7aa6e85b3417ae62fc"
+        - kind: grype-table
+          filename: bundle.grype.txt
+          sha256: "ee4064cae37757b3866eaf385b40f6ff8f8945fd5c5349e400668a5a27378abc"
+        - kind: image-sboms
+          filename: image-sboms.tar.gz
+          sha256: "d9c326b43f69fc3fb2ba27a901a103ae80e2a13668586c8a2a14cbbb5d61ddbb"
+        - kind: image-grypes
+          filename: image-grypes.tar.gz
+          sha256: "5c91299fa0dd4dab7f2d42b5fe2d97c5e2ca4b9e1fe5a7434bfbd416942e160e"
+        - kind: vex
+          filename: openvex.json
+          sha256: "087fd23f5e5fab87d38da83736fa8e92fef5d54c77aebd9092d779e0ee9bd4f8"
+      sha256: "ef7d44f02b190c21a178994fa0e126120e786699dff09f33a26c04b9076e2516"
+    patch_tool:
       version: "2026.12.15.1"
       path: "2026.12.15.1"
       filename: patch-bundle
-      source: ../dist/patch-bundle
       build_commit: "1eecd51"
       release_summary: >-
         Rebuilt at the 2026.12.15.1 source revision; no functional change.
       release_notes:
         - 'Rebuilt alongside the 2026.12.15.1 bundle; no functional change.'
+      sha256: "bf2a87d97bd07b14a61581fc1ce6f58c6f382e7cb7a703dfc409123760d34392"
+    external: true
   - id: "2026-06-01-bundle-inspect"
     published_at: "2026-06-01T20:00:00Z"
     bootstrap:
@@ -182,83 +255,3 @@ releases:
         - Each `patch-bundle` invocation now appends a `post-build` PatchRecord per applied patch into `manifest.components.onramp.patches`, with kind, target, applier, source description, RFC3339 timestamp, and post-patch SHA256.
       sha256: "2eae07590b9e45b518a4abfa0fc2b66455b158bc64c2e0e0a99b5ad2447c2d85"
     external: true
-  - id: "2026-05-19-supply-chain-artifacts"
-    published_at: "2026-05-20T00:09:00Z"
-    external: true
-    bootstrap:
-      version: "2026.05.19.1"
-      path: "2026.05.19.1"
-      filename: aether-ops-bootstrap
-      sha256: "06987189ba1be8c39cfe95b626d7ee54ee98204e5dc472457ac21b4c21cce714"
-      commit: "33a6ae5"
-      release_summary: >-
-        First release cut through the supply-chain pipeline. Source-identical with the 2026.05.11.1 launcher; reshipped alongside SBOM, Grype, and OpenVEX sidecars.
-      release_notes:
-        - Launcher source unchanged from 2026.05.11.1; reshipped to ship alongside the bundle's new supply-chain artifacts.
-        - First release to expose per-artifact `security_artifacts` (SBOM via Syft, Grype scan with `--vex security/vex/openvex.json`, OpenVEX statements) on the public download page.
-      security_artifacts:
-        - kind: sbom
-          filename: aether-ops-bootstrap.spdx.json
-          sha256: "05ffeb5de74fa4e6062ecb68c9be1c4a38758cb69b8132229bbf604bee0c7f1a"
-        - kind: grype
-          filename: aether-ops-bootstrap.grype.json
-          sha256: "5e4d78062fbf3808c92fcbd4f48eab4bc1c6345876fc33e158994f9ee3a41efc"
-        - kind: grype-table
-          filename: aether-ops-bootstrap.grype.txt
-          sha256: "6035586e62adda775e6e093e9a854f91329a9a0572cbe63b0739d90917b11e2b"
-        - kind: vex
-          filename: openvex.json
-          sha256: "087fd23f5e5fab87d38da83736fa8e92fef5d54c77aebd9092d779e0ee9bd4f8"
-    bundle:
-      version: "2026.05.19.1"
-      path: "2026.05.19.1"
-      filename: bundle.tar.zst
-      sha256: "d3f2650acdb2bd360ca3223191688dbdc9333b887bcdd8042abf4af9fad339b2"
-      build_commit: "33a6ae5"
-      release_summary: >-
-        Bundle rebuilt with aether-ops v0.2.2 (Go 1.26.3 toolchain), helm v3.21.0, and the per-image SBOM + Grype pipeline. Onramp + sdcore-helm-charts pins unchanged from 2026.05.11.1.
-      release_notes:
-        - aether-ops bumped to v0.2.2 (Go 1.26.3 toolchain).
-        - helm pin bumped v3.20.0 → v3.21.0 to clear bundle Grype findings.
-        - Per-image SBOMs and Grype scans now ship as `image-sboms.tar.gz` and `image-grypes.tar.gz` so per-NF vulnerability data is queryable post-deploy.
-        - aether-onramp (78f75c6a) and sdcore-helm-charts (main) unchanged from 2026.05.11.1.
-      components:
-        - name: aether-ops
-          version: v0.2.2
-        - name: aether-onramp
-          commit: 78f75c6a415c2e8567cd8c976a322e8be3d33da2
-        - name: rke2
-          version: v1.35.3+rke2r3
-        - name: helm
-          version: v3.21.0
-        - name: sdcore-helm-charts
-          version: main
-      security_artifacts:
-        - kind: sbom
-          filename: bundle.spdx.json
-          sha256: "e96b621c97cc0a412d590d8e2109b2e4f987cacf157e5e14e6cda2bba396d2fd"
-        - kind: grype
-          filename: bundle.grype.json
-          sha256: "cf5aa35dd08a27825f2cf4e38cafa9ab2a717859b707987dd2057d37780cd0f9"
-        - kind: grype-table
-          filename: bundle.grype.txt
-          sha256: "6035586e62adda775e6e093e9a854f91329a9a0572cbe63b0739d90917b11e2b"
-        - kind: image-sboms
-          filename: image-sboms.tar.gz
-          sha256: "9f25feb6d57843a21bd082b4d7f3247f439060257fec49137d83c9c0abbcd1f3"
-        - kind: image-grypes
-          filename: image-grypes.tar.gz
-          sha256: "fcd7c89a8191ce6b5f3040322b252a2376b12b61f0daa5624b73adb3a5771b36"
-        - kind: vex
-          filename: openvex.json
-          sha256: "087fd23f5e5fab87d38da83736fa8e92fef5d54c77aebd9092d779e0ee9bd4f8"
-    patch_tool:
-      version: "2026.05.19.1"
-      path: "2026.05.19.1"
-      filename: patch-bundle
-      sha256: "80b378d4963244fa5b29082a6a63db3ff677ec76a67614fe8e505a38eaf65161"
-      build_commit: "33a6ae5"
-      release_summary: >-
-        Rebuilt alongside the 2026.05.19.1 launcher and bundle.
-      release_notes:
-        - Rebuilt alongside the 2026.05.19.1 launcher and bundle.
