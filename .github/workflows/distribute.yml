@@ -321,6 +321,9 @@ jobs:
               --output-signature "${f}.sig" \
               "$f"
           done
+          # cosign writes signatures with mode 0600; the web server needs to read them.
+          chmod 644 dist/release-site/bundles/$BUNDLE_VERSION/bundle.tar.zst.sig \
+            dist/release-site/bootstrap/$BUNDLE_VERSION/aether-ops-bootstrap.sig
           rsync -rl dist/release-site/bundles/$BUNDLE_VERSION/bundle.tar.zst.sig \
             "$DIST_HOST:$WWW_ROOT/bundles/$BUNDLE_VERSION/"
           rsync -rl dist/release-site/bootstrap/$BUNDLE_VERSION/aether-ops-bootstrap.sig \
@@ -361,6 +364,34 @@ jobs:
             exit 1
           fi
           VERIFY
+
+      # The aether-ops download site (/aether-ops/downloads) keeps every
+      # release it lists; this site's pruning must not take files from it.
+      # So the release's bootstrap and bundle directories move there, and
+      # this site keeps symlinks to them, which the prune step removes
+      # without touching their targets.
+      - name: Move artifacts to the aether-ops download site
+        run: |
+          set -euo pipefail
+          ssh "$DIST_HOST" bash -s "$WWW_ROOT" "$BUNDLE_VERSION" << 'MOVE'
+          set -euo pipefail
+          WWW_ROOT="$1"; VER="$2"
+          DL=/var/www/tools.jointpathfinding.com/aether-ops/downloads
+          for kind in bootstrap bundles; do
+            src="$WWW_ROOT/$kind/$VER"
+            dst="$DL/$kind/$VER"
+            if [ -L "$src" ]; then
+              echo "$src already links to $(readlink "$src")"
+              continue
+            fi
+            # A rerun of the same version replaces the earlier copy.
+            rm -rf -- "$dst"
+            mkdir -p "$DL/$kind"
+            mv -- "$src" "$dst"
+            ln -s "../../aether-ops/downloads/$kind/$VER" "$src"
+            echo "$src -> $dst"
+          done
+          MOVE
 
       - name: Update site releases.json
         run: |
