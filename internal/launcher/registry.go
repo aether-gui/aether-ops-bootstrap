@@ -42,8 +42,10 @@ func BuildRegistry(extractDir string, manifest *bundle.Manifest, suite string) *
 	r.Register(rke2.New(extractDir, manifest))
 	// dockerimages must run after rke2 has a chance to start the
 	// containerd-side image loader, but before onramp's roles try to
-	// `docker run` anything from the bundle. It's a no-op on hosts
-	// without a Docker daemon (Kubernetes-only nodes).
+	// `docker run` anything from the bundle. It starts docker.service
+	// (installed by debs) when the daemon is not yet running, and on
+	// hosts with no Docker daemon it skips without being recorded as
+	// installed, so a later run loads the images.
 	r.Register(dockerimages.New(extractDir, manifest))
 	r.Register(helm.New(extractDir, manifest))
 	// operators installs local-path-provisioner, MongoDB and Strimzi
