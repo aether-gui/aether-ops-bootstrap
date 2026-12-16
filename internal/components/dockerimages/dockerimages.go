@@ -175,9 +175,19 @@ func (c *Component) loadImages(ctx context.Context, images []bundle.ImageArtifac
 // components.ErrSkipped. An installed but unreachable daemon is started
 // through systemd and polled until readyTimeout; if it still does not
 // answer, the last `docker info` error is returned.
+//
+// Every probe runs under a context bounded by readyTimeout, so a daemon
+// that accepts the connection but never replies cannot hold the install
+// past the polling window even when ctx itself has no deadline.
 func (c *Component) ensureDocker(ctx context.Context) error {
-	if c.ops.dockerInfo(ctx) == nil {
+	probeCtx, cancelProbe := context.WithTimeout(ctx, c.readyTimeout)
+	err := c.ops.dockerInfo(probeCtx)
+	cancelProbe()
+	if err == nil {
 		return nil
+	}
+	if ctx.Err() != nil {
+		return errors.Join(ctx.Err(), err)
 	}
 	if !c.ops.daemonInstalled() {
 		return fmt.Errorf("%w: Docker daemon (dockerd) is not installed on this host; images not loaded", components.ErrSkipped)
@@ -188,18 +198,21 @@ func (c *Component) ensureDocker(ctx context.Context) error {
 		return fmt.Errorf("starting %s: %w", dockerUnit, err)
 	}
 
-	deadline := time.Now().Add(c.readyTimeout)
+	waitCtx, cancelWait := context.WithTimeout(ctx, c.readyTimeout)
+	defer cancelWait()
 	for {
-		err := c.ops.dockerInfo(ctx)
+		err := c.ops.dockerInfo(waitCtx)
 		if err == nil {
 			return nil
 		}
-		if time.Now().After(deadline) {
+		if ctx.Err() != nil {
+			return errors.Join(ctx.Err(), err)
+		}
+		if waitCtx.Err() != nil {
 			return fmt.Errorf("docker daemon not reachable %s after starting %s: %w", c.readyTimeout, dockerUnit, err)
 		}
 		select {
-		case <-ctx.Done():
-			return errors.Join(ctx.Err(), err)
+		case <-waitCtx.Done():
 		case <-time.After(c.pollInterval):
 		}
 	}

@@ -241,12 +241,18 @@ func Install(ctx context.Context, opts InstallOpts) error {
 
 // applyComponent applies plan and, on success, records desired as the
 // component's installed version in st. An Apply error wrapping
-// components.ErrSkipped is logged and swallowed without touching st, so
-// the component stays pending and a later run applies it again. Any other
+// components.ErrSkipped is logged and swallowed, and any record of the
+// component is removed from st, so the component stays pending and a
+// later run applies it again. Any other
 // error is returned with st unchanged for this component.
 func applyComponent(ctx context.Context, comp components.Component, plan components.Plan, desired string, st *state.State) error {
 	if err := comp.Apply(ctx, plan); err != nil {
 		if errors.Is(err, components.ErrSkipped) {
+			// Rationale: a skip means the component's work is not on the
+			// host. Dropping any existing record keeps a stale entry (from
+			// an earlier run, or one kept through a repair) from making a
+			// later same-version run plan a NoOp.
+			delete(st.Components, comp.Name())
 			log.Printf("[%s] skipped, not recorded as installed: %v", comp.Name(), err)
 			return nil
 		}

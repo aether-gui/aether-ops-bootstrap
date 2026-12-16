@@ -36,14 +36,35 @@ func TestApplyComponentRecordsSuccess(t *testing.T) {
 
 func TestApplyComponentDoesNotRecordSkip(t *testing.T) {
 	st := &state.State{Components: map[string]state.ComponentState{
-		"stub": {Version: "0.9"},
+		"stub":  {Version: "0.9"},
+		"other": {Version: "1.0"},
 	}}
 	skip := fmt.Errorf("%w: prerequisite missing", components.ErrSkipped)
 	if err := applyComponent(context.Background(), &applyStub{applyErr: skip}, components.Plan{}, "1.0", st); err != nil {
 		t.Fatalf("applyComponent returned %v for a skip, want nil", err)
 	}
-	if got := st.Components["stub"].Version; got != "0.9" {
-		t.Errorf("recorded version = %q after skip, want unchanged %q", got, "0.9")
+	if rec, ok := st.Components["stub"]; ok {
+		t.Errorf("component still recorded after skip: %+v", rec)
+	}
+	if got := st.Components["other"].Version; got != "1.0" {
+		t.Errorf("unrelated component version = %q after skip, want %q", got, "1.0")
+	}
+}
+
+// A repair run re-applies a component already recorded at the desired
+// version. If that apply is skipped, the stale record must not survive:
+// otherwise a later same-version run sees current == desired and never
+// applies the component.
+func TestApplyComponentSkipDuringRepairClearsMatchingRecord(t *testing.T) {
+	st := &state.State{Components: map[string]state.ComponentState{
+		"stub": {Version: "1.0"},
+	}}
+	skip := fmt.Errorf("%w: prerequisite missing", components.ErrSkipped)
+	if err := applyComponent(context.Background(), &applyStub{applyErr: skip}, components.Plan{}, "1.0", st); err != nil {
+		t.Fatalf("applyComponent returned %v for a skip, want nil", err)
+	}
+	if got := st.Components["stub"].Version; got == "1.0" {
+		t.Errorf("recorded version = %q after skipped repair, want record cleared so a later run re-applies", got)
 	}
 }
 

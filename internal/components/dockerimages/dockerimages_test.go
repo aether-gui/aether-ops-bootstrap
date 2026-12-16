@@ -119,6 +119,7 @@ type fakeHost struct {
 	installed   bool
 	infoResults []error // consumed in order; the last value repeats
 	infoCalls   int
+	infoBlocks  bool             // dockerInfo blocks until its context is done
 	loadErrs    map[string]error // keyed by tarball base name
 	loaded      []string
 	mgr         *systemd.MockManager
@@ -127,9 +128,13 @@ type fakeHost struct {
 func (f *fakeHost) ops() hostOps {
 	return hostOps{
 		daemonInstalled: func() bool { return f.installed },
-		dockerInfo: func(context.Context) error {
+		dockerInfo: func(ctx context.Context) error {
 			i := f.infoCalls
 			f.infoCalls++
+			if f.infoBlocks {
+				<-ctx.Done()
+				return ctx.Err()
+			}
 			if i >= len(f.infoResults) {
 				i = len(f.infoResults) - 1
 			}
@@ -278,5 +283,35 @@ func TestLoadImagesStopsWaitingOnCancel(t *testing.T) {
 	cancel()
 	if err := c.loadImages(ctx, testImages); !errors.Is(err, context.Canceled) {
 		t.Fatalf("loadImages error = %v, want context.Canceled", err)
+	}
+}
+
+func TestLoadImagesBoundsStalledProbe(t *testing.T) {
+	f := &fakeHost{installed: true, infoBlocks: true, mgr: &systemd.MockManager{}}
+	c := testComponent(f)
+	c.pollInterval = time.Hour
+
+	done := make(chan error, 1)
+	go func() { done <- c.loadImages(context.Background(), testImages) }()
+
+	select {
+	case err := <-done:
+		if err == nil {
+			t.Fatal("loadImages succeeded with a stalled daemon, want error")
+		}
+		if errors.Is(err, components.ErrSkipped) {
+			t.Errorf("error %v wraps ErrSkipped; a stalled installed daemon must fail", err)
+		}
+		if !errors.Is(err, context.DeadlineExceeded) {
+			t.Errorf("error %v does not report the probe deadline", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("loadImages still blocked on a stalled docker info past the ready timeout")
+	}
+	if units := startCalls(f.mgr); len(units) != 1 {
+		t.Errorf("started %v, want one start of docker.service", units)
+	}
+	if len(f.loaded) != 0 {
+		t.Errorf("loaded %v with a stalled daemon", f.loaded)
 	}
 }
