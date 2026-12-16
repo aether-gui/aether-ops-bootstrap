@@ -315,3 +315,47 @@ func TestLoadImagesBoundsStalledProbe(t *testing.T) {
 		t.Errorf("loaded %v with a stalled daemon", f.loaded)
 	}
 }
+
+// blockingStart is a systemd manager whose Start waits for its context
+// to be cancelled, as `systemctl start` does when a unit stalls during
+// activation.
+type blockingStart struct {
+	*systemd.MockManager
+}
+
+func (b blockingStart) Start(ctx context.Context, unit string) error {
+	_ = b.MockManager.Start(ctx, unit)
+	<-ctx.Done()
+	return ctx.Err()
+}
+
+func TestLoadImagesBoundsStalledStart(t *testing.T) {
+	mock := &systemd.MockManager{}
+	f := &fakeHost{installed: true, infoResults: []error{errDown}, mgr: mock}
+	c := testComponent(f)
+	c.ops.systemd = blockingStart{mock}
+
+	done := make(chan error, 1)
+	go func() { done <- c.loadImages(context.Background(), testImages) }()
+
+	select {
+	case err := <-done:
+		if err == nil {
+			t.Fatal("loadImages succeeded with a stalled start, want error")
+		}
+		if errors.Is(err, components.ErrSkipped) {
+			t.Errorf("error %v wraps ErrSkipped; a stalled start must fail", err)
+		}
+		if !errors.Is(err, context.DeadlineExceeded) {
+			t.Errorf("error %v does not report the start deadline", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("loadImages still blocked on a stalled docker.service start past the ready timeout")
+	}
+	if units := startCalls(mock); len(units) != 1 || units[0] != "docker.service" {
+		t.Errorf("started %v, want [docker.service]", units)
+	}
+	if len(f.loaded) != 0 {
+		t.Errorf("loaded %v after a stalled start", f.loaded)
+	}
+}

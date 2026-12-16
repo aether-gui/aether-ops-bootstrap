@@ -176,9 +176,10 @@ func (c *Component) loadImages(ctx context.Context, images []bundle.ImageArtifac
 // through systemd and polled until readyTimeout; if it still does not
 // answer, the last `docker info` error is returned.
 //
-// Every probe runs under a context bounded by readyTimeout, so a daemon
-// that accepts the connection but never replies cannot hold the install
-// past the polling window even when ctx itself has no deadline.
+// The start and every probe run under contexts bounded by readyTimeout,
+// so a unit that stalls during activation, or a daemon that accepts the
+// connection but never replies, cannot hold the install indefinitely
+// even when ctx itself has no deadline.
 func (c *Component) ensureDocker(ctx context.Context) error {
 	probeCtx, cancelProbe := context.WithTimeout(ctx, c.readyTimeout)
 	err := c.ops.dockerInfo(probeCtx)
@@ -194,7 +195,14 @@ func (c *Component) ensureDocker(ctx context.Context) error {
 	}
 
 	log.Printf("  Docker daemon not reachable; starting %s", dockerUnit)
-	if err := c.ops.systemd.Start(ctx, dockerUnit); err != nil {
+	startCtx, cancelStart := context.WithTimeout(ctx, c.readyTimeout)
+	err = c.ops.systemd.Start(startCtx, dockerUnit)
+	startErr := startCtx.Err()
+	cancelStart()
+	if err != nil {
+		if ctx.Err() == nil && startErr != nil {
+			err = errors.Join(startErr, err)
+		}
 		return fmt.Errorf("starting %s: %w", dockerUnit, err)
 	}
 
