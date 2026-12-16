@@ -11,6 +11,13 @@ import (
 // ErrNotImplemented is returned by component stubs that lack real logic.
 var ErrNotImplemented = errors.New("not implemented")
 
+// ErrSkipped is returned (possibly wrapped) by Apply when a component
+// deliberately did nothing because a host prerequisite is absent. The
+// launcher does not record the desired version for a skipped component,
+// so a later install, upgrade, or repair run attempts it again instead of
+// treating it as up to date.
+var ErrSkipped = errors.New("skipped")
+
 // Component is the interface every install/upgrade/repair module implements.
 // The launcher walks components in dependency order, calling Plan to compute
 // what would change and Apply to execute changes.
