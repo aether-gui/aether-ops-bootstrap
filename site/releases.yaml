@@ -33,8 +33,10 @@ releases:
       filename: aether-ops-bootstrap
       source: ../dist/aether-ops-bootstrap
       commit: "e02fb74"
+      release_summary: >-
+        Rebuilt at the 2026.12.16.1 source revision; no functional change to the launcher.
       release_notes:
-        - 'TODO: fill in release notes before merging.'
+        - 'Rebuilt alongside the 2026.12.16.1 bundle; no functional change.'
       security_artifacts:
         - kind: sbom
           filename: aether-ops-bootstrap.spdx.json
@@ -55,8 +57,13 @@ releases:
       source: ../dist/bundle.tar.zst
       sha256_source: ../dist/bundle.tar.zst.sha256
       build_commit: "e02fb74"
+      release_summary: >-
+        Bundles aether-ops v1.0.9, which adds Benetel RAN550 radio unit support: discovery, claiming, config provisioning during the gNB deploy, and a radio supervisor.
       release_notes:
-        - 'TODO: fill in release notes before merging.'
+        - 'aether-ops v1.0.9: finds Benetel radio units on the fronthaul ports, stores their logins, and checks and applies each claimed radio''s config against the gNB during the deploy; unclaimed radios are skipped with a warning.'
+        - 'Imports the radio logins aether-setup verified at first boot, so a radio entered during setup is claimed before the first deploy.'
+        - 'A radio supervisor reboots a radio that gave up its bring-up and restarts a gNB with no N2 association, at most once per incident.'
+        - 'OnRamp stays at 9a015eb, read from the aether-ops release''s versions.json; other inherited pins are unchanged.'
       components:
         - name: aether-ops
           version: v1.0.9
@@ -87,8 +94,10 @@ releases:
       filename: patch-bundle
       source: ../dist/patch-bundle
       build_commit: "e02fb74"
+      release_summary: >-
+        Rebuilt at the 2026.12.16.1 source revision; no functional change.
       release_notes:
-        - 'TODO: fill in release notes before merging.'
+        - 'Rebuilt alongside the 2026.12.16.1 bundle; no functional change.'
   - id: "release-2026.12.15.1"
     published_at: "2026-12-15T21:56:02Z"
     bootstrap:
